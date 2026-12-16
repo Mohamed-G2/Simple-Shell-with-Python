@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Shell — OS Execution Flow & Command Logs Dashboard</title>
+  <style>
+    :root {
+      --bg-base: #070c17;
+      --bg-surface: #0f172a;
+      --bg-card: #131e33;
+      --bg-elevated: #1b2944;
+      --border: #253656;
+      --border-bright: #3b537f;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --cyan: #38bdf8;
+      --cyan-bg: rgba(56, 189, 248, 0.14);
+      --emerald: #34d399;
+      --emerald-bg: rgba(52, 211, 153, 0.14);
+      --violet: #a78bfa;
+      --violet-bg: rgba(167, 139, 250, 0.15);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.15);
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.15);
+      --rose: #fb7185;
+      --rose-bg: rgba(251, 113, 133, 0.15);
+      --indigo: #818cf8;
+
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 0%, rgba(167, 139, 250, 0.08), transparent 40%),
+        var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ================= Header ================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(7, 12, 23, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.35);
+    }
+
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .cwd-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--emerald);
+    }
+
+    .cwd-pill span.label {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-bright);
+      background: var(--bg-elevated);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.12);
+    }
+
+    .btn-danger:hover {
+      border-color: var(--rose);
+      color: var(--rose);
+    }
+
+    /* ================= Main Container ================= */
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-header {
+      padding: 13px 18px;
+      background: rgba(19, 30, 51, 0.85);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .panel-title .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    .panel-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    /* ================= CENTERPIECE: Live Execution Flow Visualizer ================= */
+    .flow-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+
+    .legend-chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .flow-body {
+      padding: 18px;
+      overflow-x: auto;
+    }
+
+    .flow-pipeline {
+      display: grid;
+      grid-template-columns:
+        minmax(190px, 1fr)
+        28px
+        minmax(240px, 1.35fr)
+        28px
+        minmax(260px, 1.45fr)
+        28px
+        minmax(230px, 1.25fr)
+        28px
+        minmax(190px, 1fr);
+      align-items: stretch;
+      gap: 4px;
+      min-width: 1140px;
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 18px;
+      user-select: none;
+    }
+
+    .flow-arrow.active {
+      color: var(--cyan);
+    }
+
+    .flow-arrow.error {
+      color: var(--rose);
+    }
+
+    .stage-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+
+    .stage-card.stage-ok {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .stage-card.stage-error {
+      border-color: var(--rose);
+      box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.3), 0 0 18px rgba(251, 113, 133, 0.16);
+    }
+
+    .stage-card.stage-pulse {
+      animation: stagePulse 0.45s ease;
+    }
+
+    @keyframes stagePulse {
+      0% { transform: scale(0.985); border-color: var(--cyan); }
+      50% { transform: scale(1.008); box-shadow: 0 0 16px rgba(56, 189, 248, 0.25); }
+      100% { transform: scale(1); }
+    }
+
+    .stage-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .stage-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stage-badge-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--cyan);
+    }
+
+    .stage-card.stage-error .stage-badge-num {
+      background: var(--rose-bg);
+      border-color: var(--rose);
+      color: var(--rose);
+    }
+
+    .stage-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stage-content {
+      padding: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .raw-box {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: #080e1c;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      color: var(--cyan);
+      word-break: break-word;
+    }
+
+    .meta-line {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Token badges */
+    .token-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-content: flex-start;
+    }
+
+    .tok-pill {
+      display: inline-flex;
+      flex-direction: column;
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      border: 1px solid transparent;
+      max-width: 100%;
+    }
+
+    .tok-pill .tok-type {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      opacity: 0.85;
+    }
+
+    .tok-pill .tok-val {
+      font-size: 12px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .tok-COMMAND { background: var(--cyan-bg); border-color: rgba(56, 189, 248, 0.4); color: var(--cyan); }
+    .tok-ARG { background: var(--emerald-bg); border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .tok-PIPE { background: var(--violet-bg); border-color: rgba(167, 139, 250, 0.45); color: var(--violet); }
+    .tok-REDIRECT_OUT,
+    .tok-REDIRECT_APPEND { background: var(--amber-bg); border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+    .tok-REDIRECT_IN { background: var(--blue-bg); border-color: rgba(96, 165, 250, 0.45); color: var(--blue); }
+
+    /* Parsed CommandNode mini-cards */
+    .ast-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ast-node {
+      background: #091020;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .ast-node-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .ast-cmd {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .ast-args {
+      color: var(--emerald);
+      font-weight: 500;
+    }
+
+    .ast-io {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .io-chip {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .io-in { background: var(--blue-bg); color: var(--blue); }
+    .io-out { background: var(--amber-bg); color: var(--amber); }
+    .io-pipe { background: var(--violet-bg); color: var(--violet); }
+    .io-term { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); }
+
+    .pipe-divider {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--violet);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    /* Executor stream rows */
+    .exec-row {
+      background: #091020;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+    }
+
+    .exec-row .exec-flow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      width: fit-content;
+    }
+
+    .status-SUCCESS {
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .status-ERROR {
+      background: var(--rose-bg);
+      color: var(--rose);
+      border: 1px solid rgba(251, 113, 133, 0.4);
+    }
+
+    .output-preview {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: #080e1c;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      max-height: 110px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+    }
+
+    .output-preview.err {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.35);
+    }
+
+    .empty-hint {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-style: italic;
+    }
+
+    /* ================= Middle Grid: Terminal + Workspace Explorer ================= */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Presets bar */
+    .presets-bar {
+      padding: 10px 16px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .presets-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    .preset-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-bright);
+      background: rgba(30, 41, 59, 0.75);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .preset-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Terminal Panel */
+    .terminal-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 470px;
+    }
+
+    .terminal-output {
+      flex: 1;
+      padding: 16px;
+      background: #060b14;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .term-entry {
+      border-left: 2px solid transparent;
+      padding-left: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .term-entry:hover {
+      border-left-color: var(--border-bright);
+    }
+
+    .term-cmd-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .term-prompt {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .term-cmd-text {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .inspect-mini-btn {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      opacity: 0.75;
+    }
+
+    .inspect-mini-btn:hover {
+      opacity: 1;
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .term-stdout {
+      margin-top: 4px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-stderr {
+      margin-top: 4px;
+      color: var(--rose);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-welcome {
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .term-input-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+      background: #0c1424;
+      border-top: 1px solid var(--border);
+    }
+
+    .term-input-prompt {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald);
+      white-space: nowrap;
+    }
+
+    .term-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+    }
+
+    .term-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Workspace Explorer */
+    .explorer-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 470px;
+    }
+
+    .tree-scroll {
+      flex: 1;
+      overflow-y: auto;
+      background: #080e1c;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+
+    .tree-node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s;
+      gap: 8px;
+    }
+
+    .tree-node:hover {
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .tree-node.active-cwd {
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .tree-node-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .tree-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-dir {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .tree-file {
+      color: #e2e8f0;
+    }
+
+    .tree-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .cwd-tag {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .file-preview-box {
+      background: #080e1c;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      max-height: 185px;
+    }
+
+    .file-preview-head {
+      padding: 7px 11px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: rgba(19, 30, 51, 0.7);
+    }
+
+    .file-preview-content {
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      overflow: auto;
+      word-break: break-word;
+    }
+
+    /* ================= Bottom Panel: Analytics & Command Logs ================= */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      padding: 16px 18px 4px;
+    }
+
+    @media (max-width: 820px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .logs-toolbar {
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .search-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .input-ctrl,
+    .select-ctrl {
+      background: #080e1c;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 7px 11px;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .input-ctrl {
+      min-width: 240px;
+      flex: 1;
+      max-width: 380px;
+    }
+
+    .input-ctrl:focus,
+    .select-ctrl:focus {
+      border-color: var(--cyan);
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      max-height: 310px;
+      border-top: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #101a2e;
+      color: var(--text-secondary);
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+      z-index: 2;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(37, 54, 86, 0.55);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    tbody tr.selected-row {
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    tbody td {
+      padding: 9px 14px;
+      vertical-align: middle;
+    }
+
+    .cmd-cell {
+      font-family: var(--font-mono);
+      color: #f8fafc;
+      font-weight: 600;
+      max-width: 420px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge-op {
+      display: inline-block;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 4px;
+    }
+
+    .badge-pipe { background: var(--violet-bg); color: var(--violet); }
+    .badge-redir { background: var(--amber-bg); color: var(--amber); }
+    .badge-simple { background: rgba(148, 163, 184, 0.12); color: var(--text-muted); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--cyan);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.22s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #070c17; }
+    ::-webkit-scrollbar-thumb { background: #263654; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b537f; }
+  </style>
+</head>
+<body>
+
+  <!-- ================= TOP HEADER ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">$_</div>
+      <div class="brand-text">
+        <h1>Simple Shell — Execution Flow Dashboard</h1>
+        <p>Operating Systems Project · Lexer → Parser → Pipeline Executor → Audit Logger</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="cwd-pill">
+        <span class="label">CWD</span>
+        <span id="headerCwd">~/sandbox</span>
+      </div>
+      <button class="btn" id="btnHelp" title="Run help command">Help</button>
+      <button class="btn" id="btnResetSandbox" title="Restore initial 3 sample files">Reset Sandbox</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ================= 1. CENTERPIECE: LIVE EXECUTION FLOW VISUALIZER ================= -->
+    <section class="panel" id="visualizerPanel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot"></span>
+          <span>Live OS Execution Flow Visualizer</span>
+          <span class="panel-subtitle" id="vizRecordLabel">Run any command to trace all 5 OS stages live</span>
+        </div>
+
+        <div class="flow-legend">
+          <span class="legend-chip tok-COMMAND">COMMAND</span>
+          <span class="legend-chip tok-ARG">ARG</span>
+          <span class="legend-chip tok-PIPE">PIPE |</span>
+          <span class="legend-chip tok-REDIRECT_OUT">OUT &gt; / &gt;&gt;</span>
+          <span class="legend-chip tok-REDIRECT_IN">IN &lt;</span>
+        </div>
+      </div>
+
+      <div class="flow-body">
+        <div class="flow-pipeline" id="flowPipeline">
+          <!-- Stage 1: Raw Input -->
+          <div class="stage-card" id="stageCard1">
+            <div class="stage-head">
+              <div class="stage-num"><span class="stage-badge-num">1</span> Raw Input</div>
+              <span class="stage-tag">READ</span>
+            </div>
+            <div class="stage-content" id="stage1Body">
+              <div class="empty-hint">Waiting for command input...</div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" id="arrow1">&#10140;</div>
+
+          <!-- Stage 2: Lexer / Tokens -->
+          <div class="stage-card" id="stageCard2">
+            <div class="stage-head">
+              <div class="stage-num"><span class="stage-badge-num">2</span> Lexer / Tokens</div>
+              <span class="stage-tag">TOKENIZE</span>
+            </div>
+            <div class="stage-content" id="stage2Body">
+              <div class="empty-hint">Color-coded tokens will appear here.</div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" id="arrow2">&#10140;</div>
+
+          <!-- Stage 3: Parser -->
+          <div class="stage-card" id="stageCard3">
+            <div class="stage-head">
+              <div class="stage-num"><span class="stage-badge-num">3</span> Parser / Pipeline</div>
+              <span class="stage-tag">PARSE</span>
+            </div>
+            <div class="stage-content" id="stage3Body">
+              <div class="empty-hint">CommandNode pipeline &amp; I/O map will appear here.</div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" id="arrow3">&#10140;</div>
+
+          <!-- Stage 4: Execution Engine -->
+          <div class="stage-card" id="stageCard4">
+            <div class="stage-head">
+              <div class="stage-num"><span class="stage-badge-num">4</span> Execution Engine</div>
+              <span class="stage-tag">EXECUTE</span>
+            </div>
+            <div class="stage-content" id="stage4Body">
+              <div class="empty-hint">Stream routing (stdin/stdout/pipe) appears here.</div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" id="arrow4">&#10140;</div>
+
+          <!-- Stage 5: Output & Status -->
+          <div class="stage-card" id="stageCard5">
+            <div class="stage-head">
+              <div class="stage-num"><span class="stage-badge-num">5</span> Output &amp; Status</div>
+              <span class="stage-tag">RESULT</span>
+            </div>
+            <div class="stage-content" id="stage5Body">
+              <div class="empty-hint">Final status, duration &amp; output summary.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 2. INTERACTIVE TERMINAL + LIVE WORKSPACE EXPLORER ================= -->
+    <section class="workspace-grid">
+
+      <!-- Interactive Terminal Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="dot" style="background: var(--emerald); box-shadow: 0 0 10px var(--emerald);"></span>
+            <span>Interactive Shell Terminal</span>
+            <span class="panel-subtitle">Use ↑ / ↓ for history · Tab for autocomplete</span>
+          </div>
+          <button class="btn" id="btnClearTerm" style="padding: 4px 10px; font-size: 11.5px;">Clear Output</button>
+        </div>
+
+        <!-- One-Click Demo Presets -->
+        <div class="presets-bar">
+          <span class="presets-label">Demo Presets:</span>
+          <button class="preset-btn" data-preset="basic">1. Basic Files (ls, mkdir, cd)</button>
+          <button class="preset-btn" data-preset="redirection">2. Redirection (&gt;, &gt;&gt;, &lt;)</button>
+          <button class="preset-btn" data-preset="pipe">3. Multi-Stage Pipe (cat | grep | wc)</button>
+          <button class="preset-btn" data-preset="pipe_redir">4. Pipe + Redirect (&gt; result.txt)</button>
+          <button class="preset-btn" data-preset="errors">5. Error Handling Demo</button>
+        </div>
+
+        <div class="terminal-wrap">
+          <div class="terminal-output" id="terminalOutput">
+            <div class="term-welcome">
+              <strong>Simple Shell Sandbox Ready.</strong> Pre-loaded with
+              <code>welcome.txt</code>, <code>students.txt</code>, and <code>logs.txt</code>.<br />
+              Type a command below (e.g., <code>ls -la</code> or <code>cat students.txt | grep Ali | wc</code>)
+              or click any <strong>Demo Preset</strong> above.
+            </div>
+          </div>
+
+          <form class="term-input-bar" id="commandForm" autocomplete="off">
+            <span class="term-input-prompt" id="terminalPrompt">mini-shell:~/sandbox$</span>
+            <input
+              type="text"
+              id="commandInput"
+              class="term-input"
+              placeholder="Enter shell command (e.g. cat students.txt | grep Ali | wc)..."
+              autofocus
+            />
+            <button type="submit" class="btn btn-primary" id="btnRun">Run</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Live Workspace Explorer -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="dot" style="background: var(--violet); box-shadow: 0 0 10px var(--violet);"></span>
+            <span>Live Workspace Explorer</span>
+          </div>
+          <span class="panel-subtitle">Click file to preview · dir to cd</span>
+        </div>
+
+        <div class="explorer-body">
+          <div class="tree-scroll" id="workspaceTree">
+            <div class="empty-hint">Loading sandbox_workspace/...</div>
+          </div>
+
+          <div class="file-preview-box" id="filePreviewBox">
+            <div class="file-preview-head">
+              <strong id="previewTitle">File Preview</strong>
+              <span id="previewMeta">Select a file above</span>
+            </div>
+            <div class="file-preview-content" id="previewContent">Click any file in the workspace tree to inspect its contents live (great for verifying &gt; and &gt;&gt; redirection!).</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ================= 3. COMMAND LOGS & ANALYTICS PANEL ================= -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot" style="background: var(--amber); box-shadow: 0 0 10px var(--amber);"></span>
+          <span>Command Logs &amp; Execution Analytics</span>
+          <span class="panel-subtitle">Click any row to inspect its 5-stage trace above</span>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a class="btn" href="/api/logs/export?format=json" download="simple_shell_logs.json">Export JSON</a>
+          <a class="btn" href="/api/logs/export?format=csv" download="simple_shell_logs.csv">Export CSV</a>
+          <button class="btn btn-danger" id="btnClearLogs">Clear Logs</button>
+        </div>
+      </div>
+
+      <!-- Summary Stat Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Total Commands</span>
+          <span class="stat-value" id="statTotal" style="color: var(--cyan);">0</span>
+          <span class="stat-sub" id="statAvgMs">Avg latency: 0.00 ms</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Success Rate</span>
+          <span class="stat-value" id="statSuccessRate" style="color: var(--emerald);">100%</span>
+          <span class="stat-sub" id="statSuccessDetail">0 passed · 0 failed</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Piped Commands</span>
+          <span class="stat-value" id="statPiped" style="color: var(--violet);">0</span>
+          <span class="stat-sub">Multi-stage streams (|)</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Redirected Commands</span>
+          <span class="stat-value" id="statRedirected" style="color: var(--amber);">0</span>
+          <span class="stat-sub">File I/O (&lt;, &gt;, &gt;&gt;)</span>
+        </div>
+      </div>
+
+      <!-- Search & Filter Toolbar -->
+      <div class="logs-toolbar">
+        <div class="search-group">
+          <input
+            type="text"
+            id="logSearch"
+            class="input-ctrl"
+            placeholder="Search logs by command, directory, or error..."
+          />
+          <select id="logFilter" class="select-ctrl">
+            <option value="ALL">All Statuses</option>
+            <option value="SUCCESS">SUCCESS Only</option>
+            <option value="ERROR">ERROR Only</option>
+            <option value="PIPED">Piped Only (|)</option>
+            <option value="REDIRECTED">Redirected Only (&lt; &gt; &gt;&gt;)</option>
+          </select>
+        </div>
+        <span class="panel-subtitle" id="logCountInfo">Showing 0 records</span>
+      </div>
+
+      <!-- Logs Table -->
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 55px;">#</th>
+              <th style="width: 155px;">Timestamp</th>
+              <th>Command</th>
+              <th style="width: 85px;">Stages</th>
+              <th style="width: 170px;">I/O Features</th>
+              <th style="width: 105px;">Duration</th>
+              <th style="width: 110px;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody">
+            <tr>
+              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 26px;">
+                No commands executed yet. Run a command or click a Demo Preset!
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    const state = {
+      cwd: "~/sandbox",
+      prompt: "mini-shell:~/sandbox$ ",
+      logs: [],
+      selectedRecordId: null,
+      workspaceTree: null,
+      cmdHistory: [],
+      historyCursor: -1,
+      isRunningPreset: false,
+      activePreviewPath: null,
+    };
+
+    const BUILTIN_COMMANDS = [
+      "ls", "cd", "mkdir", "cat", "pwd", "echo", "touch",
+      "rm", "grep", "wc", "history", "help", "clear", "exit"
+    ];
+
+    const DEMO_PRESETS = {
+      basic: [
+        "ls -la",
+        "mkdir demo_folder",
+        "cd demo_folder",
+        "pwd",
+        "touch report.txt",
+        "ls -l",
+        "cd ..",
+      ],
+      redirection: [
+        'echo "Operating Systems Simple Shell Demo" > demo_notes.txt',
+        'echo "Appending a second line with >>" >> demo_notes.txt',
+        "cat < demo_notes.txt",
+      ],
+      pipe: [
+        "cat students.txt | grep Ali | wc",
+      ],
+      pipe_redir: [
+        "cat students.txt | grep Ahmed > result.txt",
+        "cat result.txt",
+      ],
+      errors: [
+        "cat missing_file.txt",
+        "echo hello >",
+        "ls | | wc",
+        "cd ../../outside_sandbox",
+      ],
+    };
+
+    // =========================================================================
+    // DOM References
+    // =========================================================================
+    const el = {
+      headerCwd: document.getElementById("headerCwd"),
+      terminalPrompt: document.getElementById("terminalPrompt"),
+      terminalOutput: document.getElementById("terminalOutput"),
+      commandForm: document.getElementById("commandForm"),
+      commandInput: document.getElementById("commandInput"),
+      workspaceTree: document.getElementById("workspaceTree"),
+      previewTitle: document.getElementById("previewTitle"),
+      previewMeta: document.getElementById("previewMeta"),
+      previewContent: document.getElementById("previewContent"),
+      vizRecordLabel: document.getElementById("vizRecordLabel"),
+      stageCards: [1, 2, 3, 4, 5].map((n) => document.getElementById(`stageCard${n}`)),
+      stageBodies: [1, 2, 3, 4, 5].map((n) => document.getElementById(`stage${n}Body`)),
+      arrows: [1, 2, 3, 4].map((n) => document.getElementById(`arrow${n}`)),
+      statTotal: document.getElementById("statTotal"),
+      statAvgMs: document.getElementById("statAvgMs"),
+      statSuccessRate: document.getElementById("statSuccessRate"),
+      statSuccessDetail: document.getElementById("statSuccessDetail"),
+      statPiped: document.getElementById("statPiped"),
+      statRedirected: document.getElementById("statRedirected"),
+      logSearch: document.getElementById("logSearch"),
+      logFilter: document.getElementById("logFilter"),
+      logCountInfo: document.getElementById("logCountInfo"),
+      logsTableBody: document.getElementById("logsTableBody"),
+      toast: document.getElementById("toast"),
+    };
+
+    // =========================================================================
+    // Utilities
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    // =========================================================================
+    // API Helpers
+    // =========================================================================
+    async function apiGet(url) {
+      const res = await fetch(url);
+      return res.json();
+    }
+
+    async function apiPost(url, data = {}) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    }
+
+    // =========================================================================
+    // Render: Live Execution Flow Visualizer (5 Stages)
+    // =========================================================================
+    function renderVisualizer(record) {
+      if (!record) {
+        el.vizRecordLabel.textContent = "Run any command to trace all 5 OS stages live";
+        el.stageCards.forEach((c) => c.classList.remove("stage-ok", "stage-error", "stage-pulse"));
+        el.arrows.forEach((a) => a.classList.remove("active", "error"));
+        const hints = [
+          "Waiting for command input...",
+          "Color-coded tokens will appear here.",
+          "CommandNode pipeline & I/O map will appear here.",
+          "Stream routing (stdin/stdout/pipe) appears here.",
+          "Final status, duration & output summary.",
+        ];
+        el.stageBodies.forEach((body, idx) => {
+          body.innerHTML = `<div class="empty-hint">${hints[idx]}</div>`;
+        });
+        return;
+      }
+
+      state.selectedRecordId = record.id;
+      const isLatest = state.logs.length > 0 && state.logs[state.logs.length - 1].id === record.id;
+      el.vizRecordLabel.innerHTML =
+        `Inspecting Record <strong>#${record.id}</strong> ${isLatest ? "(Latest)" : "(From History)"} · ${escapeHtml(record.timestamp)}`;
+
+      // Determine failed stage index (1-based: LEXER=2, PARSER=3, EXECUTOR=4)
+      const errMap = { LEXER: 2, PARSER: 3, EXECUTOR: 4 };
+      const failedStage = record.error_stage ? errMap[record.error_stage] || 4 : null;
+
+      el.stageCards.forEach((card, idx) => {
+        const stageNum = idx + 1;
+        card.classList.remove("stage-ok", "stage-error", "stage-pulse");
+        void card.offsetWidth; // trigger reflow for animation
+        card.classList.add("stage-pulse");
+        if (failedStage && (stageNum === failedStage || stageNum === 5)) {
+          card.classList.add("stage-error");
+        } else if (!failedStage || stageNum < failedStage) {
+          card.classList.add("stage-ok");
+        }
+      });
+
+      el.arrows.forEach((arrow, idx) => {
+        const fromStage = idx + 1;
+        arrow.classList.remove("active", "error");
+        if (failedStage && fromStage >= failedStage) {
+          arrow.classList.add("error");
+        } else {
+          arrow.classList.add("active");
+        }
+      });
+
+      // Stage 1: Raw Input
+      el.stageBodies[0].innerHTML = `
+        <div class="raw-box">${escapeHtml(record.raw_input)}</div>
+        <div class="meta-line">
+          <span>CWD: <strong>${escapeHtml(record.cwd)}</strong></span>
+          <span>${record.raw_input.length} chars</span>
+        </div>
+      `;
+
+      // Stage 2: Lexer / Tokens
+      if (record.error_stage === "LEXER") {
+        el.stageBodies[1].innerHTML = `
+          <div class="output-preview err">Lexer halted: ${escapeHtml(record.stderr)}</div>
+        `;
+      } else if (record.tokens && record.tokens.length > 0) {
+        const pills = record.tokens
+          .map(
+            (t) => `
+            <span class="tok-pill tok-${escapeHtml(t.type)}" title="pos ${t.position}">
+              <span class="tok-type">${escapeHtml(t.type)}</span>
+              <span class="tok-val">${escapeHtml(t.value === "" ? '""' : t.value)}</span>
+            </span>`
+          )
+          .join("");
+        el.stageBodies[1].innerHTML = `
+          <div class="token-wrap">${pills}</div>
+          <div class="meta-line"><span>${record.tokens.length} token(s) scanned</span></div>
+        `;
+      } else {
+        el.stageBodies[1].innerHTML = `<div class="empty-hint">No tokens produced.</div>`;
+      }
+
+      // Stage 3: Parser / Pipeline & I/O Map
+      if (record.error_stage === "PARSER") {
+        el.stageBodies[2].innerHTML = `
+          <div class="output-preview err">Parser halted: ${escapeHtml(record.stderr)}</div>
+        `;
+      } else if (record.parsed_stages && record.parsed_stages.length > 0) {
+        const total = record.parsed_stages.length;
+        const nodesHtml = record.parsed_stages
+          .map((node, i) => {
+            const argsStr = node.args && node.args.length
+              ? node.args.map((a) => `"${escapeHtml(a)}"`).join(", ")
+              : "";
+            const ioBadges = [];
+            if (node.input_file) {
+              ioBadges.push(`<span class="io-chip io-in">stdin &lt; ${escapeHtml(node.input_file)}</span>`);
+            } else if (i > 0) {
+              ioBadges.push(`<span class="io-chip io-pipe">stdin ← pipe</span>`);
+            }
+            if (node.output_file) {
+              const op = node.append_mode ? "&gt;&gt; append" : "&gt; overwrite";
+              ioBadges.push(`<span class="io-chip io-out">stdout ${op} ${escapeHtml(node.output_file)}</span>`);
+            } else if (i < total - 1) {
+              ioBadges.push(`<span class="io-chip io-pipe">stdout → pipe</span>`);
+            } else {
+              ioBadges.push(`<span class="io-chip io-term">stdout → terminal</span>`);
+            }
+
+            const divider = i < total - 1 ? `<div class="pipe-divider">⬇ PIPE (|) ⬇</div>` : "";
+            return `
+              <div class="ast-node">
+                <div class="ast-node-top">
+                  <span><span class="ast-cmd">${escapeHtml(node.command)}</span>(<span class="ast-args">${argsStr}</span>)</span>
+                  <span style="color: var(--text-muted); font-size: 10px;">Node #${i + 1}</span>
+                </div>
+                <div class="ast-io">${ioBadges.join("")}</div>
+              </div>
+              ${divider}
+            `;
+          })
+          .join("");
+        el.stageBodies[2].innerHTML = `<div class="ast-list">${nodesHtml}</div>`;
+      } else {
+        el.stageBodies[2].innerHTML = `<div class="empty-hint">Skipped due to earlier error.</div>`;
+      }
+
+      // Stage 4: Execution Engine
+      if (record.stage_traces && record.stage_traces.length > 0) {
+        const rows = record.stage_traces
+          .map(
+            (st) => `
+            <div class="exec-row">
+              <div><strong style="color: var(--cyan);">[${st.stage_index}] ${escapeHtml(st.command)}</strong></div>
+              <div class="exec-flow">
+                <span>in: <strong>${escapeHtml(st.stdin_source)}</strong> (${st.stdin_bytes}B)</span>
+                <span>→</span>
+                <span>out: <strong>${escapeHtml(st.stdout_target)}</strong> (${st.stdout_bytes}B)</span>
+              </div>
+            </div>`
+          )
+          .join("");
+        const extraErr =
+          record.error_stage === "EXECUTOR"
+            ? `<div class="output-preview err">${escapeHtml(record.stderr)}</div>`
+            : "";
+        el.stageBodies[3].innerHTML = `<div class="ast-list">${rows}${extraErr}</div>`;
+      } else if (record.error_stage === "EXECUTOR") {
+        el.stageBodies[3].innerHTML = `
+          <div class="output-preview err">Execution failed: ${escapeHtml(record.stderr)}</div>
+        `;
+      } else {
+        el.stageBodies[3].innerHTML = `<div class="empty-hint">Did not reach execution stage.</div>`;
+      }
+
+      // Stage 5: Output & Status
+      const statusBadge = `<span class="status-pill status-${record.status}">${
+        record.status === "SUCCESS" ? "● SUCCESS" : "✖ ERROR"
+      }${record.error_stage ? ` @ ${escapeHtml(record.error_stage)}` : ""}</span>`;
+
+      let previewBlock = "";
+      if (record.stderr) {
+        previewBlock = `<div class="output-preview err">${escapeHtml(record.stderr)}</div>`;
+      } else if (record.stdout) {
+        previewBlock = `<div class="output-preview">${escapeHtml(record.stdout)}</div>`;
+      } else {
+        previewBlock = `<div class="empty-hint">Command completed with no terminal stdout (check redirected files or state change).</div>`;
+      }
+
+      el.stageBodies[4].innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          ${statusBadge}
+          <span style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-secondary);">${record.duration_ms.toFixed(2)} ms</span>
+        </div>
+        ${previewBlock}
+      `;
+    }
+
+    // =========================================================================
+    // Render: Terminal Output
+    // =========================================================================
+    function appendTerminalRecord(record, promptUsed) {
+      if (record.clear_screen) {
+        el.terminalOutput.innerHTML = "";
+        return;
+      }
+
+      const entry = document.createElement("div");
+      entry.className = "term-entry";
+
+      let bodyHtml = "";
+      if (record.stdout) {
+        bodyHtml += `<div class="term-stdout">${escapeHtml(record.stdout)}</div>`;
+      }
+      if (record.stderr) {
+        const tag = record.error_stage ? `[${escapeHtml(record.error_stage)}] ` : "";
+        bodyHtml += `<div class="term-stderr">Error ${tag}${escapeHtml(record.stderr)}</div>`;
+      }
+      if (record.exit_requested) {
+        bodyHtml += `<div class="term-stdout" style="color: var(--amber);">(Dashboard session stays open — use CLI mode to terminate process.)</div>`;
+      }
+
+      entry.innerHTML = `
+        <div class="term-cmd-line">
+          <div>
+            <span class="term-prompt">${escapeHtml(promptUsed)}</span>
+            <span class="term-cmd-text">${escapeHtml(record.raw_input)}</span>
+          </div>
+          <button class="inspect-mini-btn" type="button" data-id="${record.id}">Trace #${record.id}</button>
+        </div>
+        ${bodyHtml}
+      `;
+
+      entry.querySelector(".inspect-mini-btn").addEventListener("click", () => {
+        const found = state.logs.find((r) => r.id === record.id);
+        if (found) {
+          renderVisualizer(found);
+          renderLogsTable();
+          document.getElementById("visualizerPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+
+      el.terminalOutput.appendChild(entry);
+      el.terminalOutput.scrollTop = el.terminalOutput.scrollHeight;
+    }
+
+    // =========================================================================
+    // Render: Workspace Explorer Tree & File Preview
+    // =========================================================================
+    function renderWorkspaceTree(tree) {
+      state.workspaceTree = tree;
+      el.workspaceTree.innerHTML = "";
+
+      function renderNode(node, depth) {
+        const row = document.createElement("div");
+        row.className = "tree-node" + (node.is_cwd ? " active-cwd" : "");
+        row.style.paddingLeft = `${8 + depth * 16}px`;
+
+        const isDir = node.type === "directory";
+        const icon = isDir ? "📁" : "📄";
+        const nameCls = isDir ? "tree-name tree-dir" : "tree-name tree-file";
+        const suffix = isDir ? "/" : "";
+        const rightMeta = isDir
+          ? (node.is_cwd ? `<span class="cwd-tag">CWD</span>` : `<span class="tree-meta">${node.children.length} items</span>`)
+          : `<span class="tree-meta">${formatBytes(node.size_bytes)}</span>`;
+
+        row.innerHTML = `
+          <div class="tree-node-left">
+            <span>${icon}</span>
+            <span class="${nameCls}">${escapeHtml(node.name + suffix)}</span>
+          </div>
+          ${rightMeta}
+        `;
+
+        row.addEventListener("click", () => {
+          if (isDir) {
+            const target = node.rel_path === "." ? "~" : `~/${node.rel_path}`;
+            executeSingleCommand(`cd ${target}`);
+          } else {
+            loadFilePreview(node.rel_path);
+          }
+        });
+
+        el.workspaceTree.appendChild(row);
+        if (isDir && node.children) {
+          node.children.forEach((child) => renderNode(child, depth + 1));
+        }
+      }
+
+      renderNode(tree, 0);
+
+      // Refresh active preview file if it still exists
+      if (state.activePreviewPath) {
+        loadFilePreview(state.activePreviewPath, true);
+      }
+    }
+
+    async function loadFilePreview(relPath, silent = false) {
+      try {
+        const data = await apiGet(`/api/workspace/file?path=${encodeURIComponent(relPath)}`);
+        if (data.error) {
+          if (!silent) {
+            el.previewTitle.textContent = "File Preview";
+            el.previewMeta.textContent = "Not found";
+            el.previewContent.textContent = data.error;
+          }
+          state.activePreviewPath = null;
+          return;
+        }
+        state.activePreviewPath = relPath;
+        el.previewTitle.textContent = `📄 ${data.name}`;
+        el.previewMeta.textContent = `${formatBytes(data.size_bytes)} · ~/sandbox/${data.rel_path}`;
+        el.previewContent.textContent = data.content || "(empty file)";
+      } catch (err) {
+        if (!silent) showToast("Could not load file preview.");
+      }
+    }
+
+    // =========================================================================
+    // Render: Analytics Stats & Searchable Logs Table
+    // =========================================================================
+    function renderStats(stats) {
+      el.statTotal.textContent = stats.total_commands;
+      el.statAvgMs.textContent = `Avg latency: ${Number(stats.avg_duration_ms || 0).toFixed(2)} ms`;
+      el.statSuccessRate.textContent = `${stats.success_rate}%`;
+      el.statSuccessDetail.textContent = `${stats.success_count} passed · ${stats.error_count} failed`;
+      el.statPiped.textContent = stats.piped_commands;
+      el.statRedirected.textContent = stats.redirected_commands;
+    }
+
+    function renderLogsTable() {
+      const q = el.logSearch.value.trim().toLowerCase();
+      const filter = el.logFilter.value;
+
+      const filtered = state.logs
+        .filter((rec) => {
+          if (filter === "SUCCESS" && rec.status !== "SUCCESS") return false;
+          if (filter === "ERROR" && rec.status !== "ERROR") return false;
+          if (filter === "PIPED" && !rec.has_pipe) return false;
+          if (filter === "REDIRECTED" && !rec.has_redirection) return false;
+          if (q) {
+            const hay = `${rec.raw_input} ${rec.cwd} ${rec.stderr} ${rec.status}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .slice()
+        .reverse(); // newest first
+
+      el.logCountInfo.textContent = `Showing ${filtered.length} of ${state.logs.length} record(s)`;
+
+      if (filtered.length === 0) {
+        el.logsTableBody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">
+              ${state.logs.length === 0 ? "No commands executed yet." : "No matching command records."}
+            </td>
+          </tr>`;
+        return;
+      }
+
+      el.logsTableBody.innerHTML = filtered
+        .map((rec) => {
+          const badges = [];
+          if (rec.has_pipe) badges.push(`<span class="badge-op badge-pipe">PIPE |</span>`);
+          if (rec.has_redirection) badges.push(`<span class="badge-op badge-redir">REDIR &lt;&gt;</span>`);
+          if (!badges.length) badges.push(`<span class="badge-op badge-simple">DIRECT</span>`);
+
+          const rowCls = rec.id === state.selectedRecordId ? "selected-row" : "";
+          const statusCls = rec.status === "SUCCESS" ? "status-SUCCESS" : "status-ERROR";
+
+          return `
+            <tr class="${rowCls}" data-record-id="${rec.id}">
+              <td style="font-family:var(--font-mono); color:var(--text-muted);">#${rec.id}</td>
+              <td style="font-family:var(--font-mono); color:var(--text-secondary); font-size:11.5px;">${escapeHtml(rec.timestamp)}</td>
+              <td class="cmd-cell" title="${escapeHtml(rec.raw_input)}">${escapeHtml(rec.raw_input)}</td>
+              <td style="font-family:var(--font-mono);">${rec.parsed_stages.length || 0}</td>
+              <td>${badges.join("")}</td>
+              <td style="font-family:var(--font-mono); color:var(--text-secondary);">${rec.duration_ms.toFixed(2)} ms</td>
+              <td><span class="status-pill ${statusCls}" style="padding:2px 9px; font-size:10.5px;">${rec.status}</span></td>
+            </tr>`;
+        })
+        .join("");
+
+      el.logsTableBody.querySelectorAll("tr[data-record-id]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          const id = Number(tr.dataset.recordId);
+          const found = state.logs.find((r) => r.id === id);
+          if (found) {
+            renderVisualizer(found);
+            renderLogsTable();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // Execute Single Command & Demo Presets
+    // =========================================================================
+    async function executeSingleCommand(rawCmd) {
+      const trimmed = rawCmd.trim();
+      if (!trimmed) return;
+
+      const promptBefore = state.prompt;
+
+      // Save to input history (avoid consecutive duplicates)
+      if (state.cmdHistory[state.cmdHistory.length - 1] !== trimmed) {
+        state.cmdHistory.push(trimmed);
+      }
+      state.historyCursor = state.cmdHistory.length;
+
+      try {
+        const data = await apiPost("/api/execute", { command: trimmed });
+        const record = data.record;
+
+        state.cwd = data.cwd;
+        state.prompt = data.prompt;
+        state.logs.push(record);
+
+        el.headerCwd.textContent = state.cwd;
+        el.terminalPrompt.textContent = state.prompt;
+
+        appendTerminalRecord(record, promptBefore);
+        renderVisualizer(record);
+        renderWorkspaceTree(data.workspace);
+        renderStats(data.stats);
+        renderLogsTable();
+      } catch (err) {
+        showToast("Server error executing command.");
+      }
+    }
+
+    async function runPreset(presetKey) {
+      if (state.isRunningPreset) return;
+      const commands = DEMO_PRESETS[presetKey];
+      if (!commands) return;
+
+      state.isRunningPreset = true;
+      document.querySelectorAll(".preset-btn").forEach((b) => (b.disabled = true));
+
+      for (const cmd of commands) {
+        await executeSingleCommand(cmd);
+        await sleep(320);
+      }
+
+      state.isRunningPreset = false;
+      document.querySelectorAll(".preset-btn").forEach((b) => (b.disabled = false));
+      el.commandInput.focus();
+    }
+
+    // =========================================================================
+    // Autocomplete (Tab key)
+    // =========================================================================
+    function collectWorkspaceNames(node, list = []) {
+      if (!node) return list;
+      if (node.rel_path !== ".") list.push(node.name);
+      if (node.children) {
+        node.children.forEach((c) => collectWorkspaceNames(c, list));
+      }
+      return list;
+    }
+
+    function handleTabAutocomplete() {
+      const val = el.commandInput.value;
+      const parts = val.split(/\s+/);
+      const last = parts[parts.length - 1];
+      if (!last) return;
+
+      const pool = parts.length === 1
+        ? BUILTIN_COMMANDS
+        : [...new Set(collectWorkspaceNames(state.workspaceTree))];
+
+      const match = pool.find((item) => item.toLowerCase().startsWith(last.toLowerCase()));
+      if (match) {
+        parts[parts.length - 1] = match;
+        el.commandInput.value = parts.join(" ");
+      }
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    el.commandForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const cmd = el.commandInput.value;
+      el.commandInput.value = "";
+      await executeSingleCommand(cmd);
+      el.commandInput.focus();
+    });
+
+    el.commandInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (state.cmdHistory.length > 0 && state.historyCursor > 0) {
+          state.historyCursor -= 1;
+          el.commandInput.value = state.cmdHistory[state.historyCursor];
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (state.historyCursor < state.cmdHistory.length - 1) {
+          state.historyCursor += 1;
+          el.commandInput.value = state.cmdHistory[state.historyCursor];
+        } else {
+          state.historyCursor = state.cmdHistory.length;
+          el.commandInput.value = "";
+        }
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        handleTabAutocomplete();
+      }
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => runPreset(btn.dataset.preset));
+    });
+
+    document.getElementById("btnHelp").addEventListener("click", () => executeSingleCommand("help"));
+
+    document.getElementById("btnClearTerm").addEventListener("click", () => {
+      el.terminalOutput.innerHTML = "";
+      el.commandInput.focus();
+    });
+
+    document.getElementById("btnResetSandbox").addEventListener("click", async () => {
+      const data = await apiPost("/api/workspace/reset");
+      state.cwd = data.cwd;
+      state.prompt = data.prompt;
+      state.activePreviewPath = null;
+      el.headerCwd.textContent = state.cwd;
+      el.terminalPrompt.textContent = state.prompt;
+      renderWorkspaceTree(data.workspace);
+      el.previewTitle.textContent = "File Preview";
+      el.previewMeta.textContent = "Sandbox reset";
+      el.previewContent.textContent = "Sandbox restored to welcome.txt, students.txt, and logs.txt.";
+      showToast("Sandbox workspace reset to initial 3 files.");
+    });
+
+    document.getElementById("btnClearLogs").addEventListener("click", async () => {
+      const data = await apiPost("/api/logs/clear");
+      state.logs = data.logs;
+      state.selectedRecordId = null;
+      renderStats(data.stats);
+      renderLogsTable();
+      renderVisualizer(null);
+      showToast("Execution logs cleared.");
+    });
+
+    el.logSearch.addEventListener("input", renderLogsTable);
+    el.logFilter.addEventListener("change", renderLogsTable);
+
+    // =========================================================================
+    // Initial Hydration on Page Load
+    // =========================================================================
+    async function init() {
+      try {
+        const data = await apiGet("/api/state");
+        state.cwd = data.cwd;
+        state.prompt = data.prompt;
+        state.logs = data.logs || [];
+        state.cmdHistory = state.logs.map((r) => r.raw_input);
+        state.historyCursor = state.cmdHistory.length;
+
+        el.headerCwd.textContent = state.cwd;
+        el.terminalPrompt.textContent = state.prompt;
+
+        renderWorkspaceTree(data.workspace);
+        renderStats(data.stats);
+        renderLogsTable();
+
+        if (data.latest_record) {
+          renderVisualizer(data.latest_record);
+        }
+        // Preview welcome.txt initially so explorer looks alive immediately
+        loadFilePreview("welcome.txt", true);
+      } catch (err) {
+        showToast("Failed to connect to Simple Shell backend.");
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

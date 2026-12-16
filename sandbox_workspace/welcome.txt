@@ -1,0 +1,9 @@
+=================================================
+  Welcome to Simple Shell (OS Course Project)
+=================================================
+This sandbox workspace is safe for live OS demos.
+Try running commands like:
+  ls -la
+  cat students.txt | grep Ali | wc
+  echo "Hello OS!" > greeting.txt
+  cat greeting.txt

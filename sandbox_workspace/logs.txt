@@ -1,0 +1,9 @@
+[2026-12-16 09:00:01] INFO  kernel: Simple Shell initialized
+[2026-12-16 09:00:04] INFO  vfs: Mounted sandbox_workspace
+[2026-12-16 09:01:12] WARN  parser: Empty input received
+[2026-12-16 09:02:30] INFO  exec: Command 'ls -la' completed in 0.42ms
+[2026-12-16 09:03:45] ERROR exec: File 'missing.txt' not found
+[2026-12-16 09:04:10] INFO  pipe: Connected stdout(stage 1) -> stdin(stage 2)
+[2026-12-16 09:05:22] WARN  fs: Attempted access outside sandbox blocked
+[2026-12-16 09:06:05] ERROR parser: Missing filename after '>' operator
+[2026-12-16 09:07:19] INFO  exec: Pipeline completed with status SUCCESS
