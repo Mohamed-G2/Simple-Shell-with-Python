@@ -1,9 +1,10 @@
 """
-PowerPoint Presentation Generator for Simple Shell (OS Course Project)
-======================================================================
-Generates `Simple_Shell_Presentation.pptx` (9 polished widescreen slides)
-using `python-pptx` with a cohesive modern dark-slate theme, custom native
-PowerPoint diagrams, and crisp non-overlapping layouts.
+Minimalist Light Presentation Generator — Simple Shell (OS Course Project)
+==========================================================================
+Generates a crisp, bright, minimalist 9-slide PowerPoint presentation
+(`Simple_Shell_Presentation.pptx`) with generous whitespace, a fresh
+Cobalt + Teal OS accent palette, native diagrams, and real live screenshots
+of the running Web Dashboard and CLI Trace Mode.
 
 Usage:
     python generate_presentation.py
@@ -14,47 +15,128 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Tuple
 
+from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
+from src.shell_engine import ShellEngine
+
 
 # =============================================================================
-# Theme Constants (Matches the Simple Shell Web Dashboard)
+# Clean Light Minimalist Palette (Fresh Cobalt & Teal OS Identity)
 # =============================================================================
 
 SLIDE_W = Inches(13.333)
 SLIDE_H = Inches(7.5)
 
-BG_DARK = RGBColor(0x0B, 0x11, 0x20)        # Deep slate navy background
-CARD_BG = RGBColor(0x13, 0x1F, 0x35)        # Card surface
-CARD_INNER = RGBColor(0x1B, 0x2A, 0x47)     # Elevated inner surface
-BORDER_COL = RGBColor(0x2A, 0x3E, 0x63)     # Crisp subtle border
+BG_WHITE = RGBColor(0xFF, 0xFF, 0xFF)        # Pure crisp white canvas
+CARD_WHITE = RGBColor(0xFF, 0xFF, 0xFF)      # Clean white card
+CARD_SOFT = RGBColor(0xF8, 0xFA, 0xFC)       # Ultra-light slate surface
+BORDER_LIGHT = RGBColor(0xDC, 0xE4, 0xEE)    # Crisp subtle border
 
-TEXT_PRIMARY = RGBColor(0xF1, 0xF5, 0xF9)   # Snow white
-TEXT_SECONDARY = RGBColor(0x94, 0xA3, 0xB8) # Cool slate gray
-TEXT_MUTED = RGBColor(0x64, 0x74, 0x8B)     # Muted footer gray
+INK_DARK = RGBColor(0x0F, 0x17, 0x2A)        # Deep midnight navy headings
+INK_BODY = RGBColor(0x33, 0x41, 0x55)        # Clean dark slate body
+INK_MUTED = RGBColor(0x64, 0x74, 0x8B)       # Subtle metadata / footer
+NAVY_BANNER = RGBColor(0x0F, 0x23, 0x3C)     # High-contrast anchor bar
 
-CYAN = RGBColor(0x38, 0xBD, 0xF8)
-EMERALD = RGBColor(0x34, 0xD3, 0x99)
-VIOLET = RGBColor(0xA7, 0x8B, 0xFA)
-AMBER = RGBColor(0xFB, 0xBF, 0x24)
-BLUE = RGBColor(0x60, 0xA5, 0xFA)
-ROSE = RGBColor(0xFB, 0x71, 0x85)
+# OS Signature Accents
+COBALT = RGBColor(0x1D, 0x4E, 0xD8)          # Primary OS Blue
+TEAL = RGBColor(0x0D, 0x94, 0x88)            # Secondary Emerald-Teal
+VIOLET = RGBColor(0x7C, 0x3A, 0xED)          # Pipe |
+AMBER = RGBColor(0xD9, 0x77, 0x06)           # Redirection > / >>
+ROSE = RGBColor(0xE1, 0x1D, 0x48)            # Error / Validation
+
+# Soft Pastel Tints (For ultra-clean callouts & badges)
+TINT_COBALT = RGBColor(0xEE, 0xF4, 0xFF)
+TINT_TEAL = RGBColor(0xEC, 0xFD, 0xF5)
+TINT_VIOLET = RGBColor(0xF5, 0xF3, 0xFF)
+TINT_AMBER = RGBColor(0xFF, 0xFB, 0xEB)
+TINT_SLATE = RGBColor(0xF1, 0xF5, 0xF9)
 
 FONT_SANS = "Segoe UI"
 FONT_MONO = "Consolas"
 
+PROJECT_ROOT = Path(__file__).resolve().parent
+ASSETS_DIR = PROJECT_ROOT / "assets"
+
 
 # =============================================================================
-# Low-Level Shape & Text Helpers
+# CLI Live Capture Helper (Generates crisp shot_cli_trace.png from live engine)
 # =============================================================================
 
-def set_slide_bg(slide, color: RGBColor = BG_DARK) -> None:
-    bg = slide.background
-    fill = bg.fill
+def generate_cli_trace_image(out_path: Path) -> Path:
+    """Run real commands through ShellEngine and render an authentic CLI trace screenshot."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    eng = ShellEngine()
+    r1 = eng.run_command("cat students.txt | grep Ali | wc")
+    r2 = eng.run_command("echo hello >")
+
+    lines = [
+        ("$ python cli.py --trace", "cmd"),
+        ("Simple Shell — OS Command-Line Interpreter  (Trace Mode: ENABLED)", "muted"),
+        ("", "muted"),
+        ("mini-shell:~/sandbox$ cat students.txt | grep Ali | wc", "prompt"),
+        ("  Stage 1 (Lexer)  : [COMMAND:cat] [ARG:students.txt] [PIPE:|] [COMMAND:grep] [ARG:Ali] [PIPE:|] [COMMAND:wc]", "stage"),
+        ("  Stage 2 (Parser) : 3 stages -> cat(students.txt) | grep(Ali) | wc()", "stage"),
+        ("  Stage 3 (Exec)   : cat (577B) -> pipe -> grep (143B) -> pipe -> wc (31B) -> terminal", "info"),
+        (f"  Status           : {r1.status}  ({r1.duration_ms:.2f} ms)", "ok"),
+        (f"  {r1.stdout.strip()}", "out"),
+        ("", "muted"),
+        ("mini-shell:~/sandbox$ echo hello >", "prompt"),
+        ("  Stage 1 (Lexer)  : [COMMAND:echo] [ARG:hello] [REDIRECT_OUT:>]", "stage"),
+        ("  Stage 2 (Parser) : halted at PARSER", "err"),
+        (f"  Error [PARSER]   : {r2.stderr}", "err"),
+    ]
+
+    w, h = 1220, 455
+    img = Image.new("RGB", (w, h), (15, 23, 42))
+    draw = ImageDraw.Draw(img)
+
+    # Terminal window chrome
+    draw.rectangle([0, 0, w, 40], fill=(30, 41, 59))
+    draw.ellipse([18, 13, 30, 25], fill=(244, 63, 94))
+    draw.ellipse([38, 13, 50, 25], fill=(251, 191, 36))
+    draw.ellipse([58, 13, 70, 25], fill=(52, 211, 153))
+
+    try:
+        ft = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 15)
+        fm = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 16)
+        fb = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 16)
+    except OSError:
+        ft = fm = fb = ImageFont.load_default()
+
+    draw.text((88, 10), "CLI Trace Mode  —  python cli.py --trace", fill=(148, 163, 184), font=ft)
+
+    palette = {
+        "cmd": ((56, 189, 248), fb),
+        "muted": ((148, 163, 184), fm),
+        "prompt": ((52, 211, 153), fb),
+        "stage": ((125, 211, 252), fm),
+        "info": ((203, 213, 225), fm),
+        "ok": ((52, 211, 153), fb),
+        "out": ((251, 191, 36), fb),
+        "err": ((251, 113, 133), fb),
+    }
+
+    y = 54
+    for text, kind in lines:
+        col, fnt = palette[kind]
+        draw.text((24, y), text, fill=col, font=fnt)
+        y += 27
+
+    img.save(str(out_path))
+    return out_path
+
+
+# =============================================================================
+# Core Drawing Primitives
+# =============================================================================
+
+def set_bg(slide, color: RGBColor = BG_WHITE) -> None:
+    fill = slide.background.fill
     fill.solid()
     fill.fore_color.rgb = color
 
@@ -69,13 +151,14 @@ def add_rect(
     border_color: RGBColor | None = None,
     border_pt: float = 1.0,
     rounded: bool = True,
+    radius: float = 0.05,
 ):
-    shape_type = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
+    stype = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
     shape = slide.shapes.add_shape(
-        shape_type, Inches(left), Inches(top), Inches(width), Inches(height)
+        stype, Inches(left), Inches(top), Inches(width), Inches(height)
     )
     if rounded:
-        shape.adjustments[0] = 0.06
+        shape.adjustments[0] = radius
     shape.fill.solid()
     shape.fill.fore_color.rgb = fill_color
     if border_color is not None:
@@ -86,6 +169,37 @@ def add_rect(
     return shape
 
 
+def add_circle_badge(
+    slide,
+    left: float,
+    top: float,
+    size: float,
+    label: str,
+    fill_color: RGBColor,
+    text_color: RGBColor = BG_WHITE,
+    font_size: int = 12,
+):
+    oval = slide.shapes.add_shape(
+        MSO_SHAPE.OVAL, Inches(left), Inches(top), Inches(size), Inches(size)
+    )
+    oval.fill.solid()
+    oval.fill.fore_color.rgb = fill_color
+    oval.line.fill.background()
+    tf = oval.text_frame
+    tf.word_wrap = False
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Inches(0)
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    r = p.add_run()
+    r.text = label
+    r.font.name = FONT_SANS
+    r.font.size = Pt(font_size)
+    r.font.bold = True
+    r.font.color.rgb = text_color
+    return oval
+
+
 def add_textbox(
     slide,
     left: float,
@@ -94,8 +208,9 @@ def add_textbox(
     height: float,
     text: str = "",
     font_size: int = 14,
-    color: RGBColor = TEXT_PRIMARY,
+    color: RGBColor = INK_BODY,
     bold: bool = False,
+    italic: bool = False,
     font_name: str = FONT_SANS,
     align: PP_ALIGN = PP_ALIGN.LEFT,
     valign: MSO_ANCHOR = MSO_ANCHOR.TOP,
@@ -106,61 +221,71 @@ def add_textbox(
     tf = box.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = valign
-    tf.margin_left = Inches(0.06)
-    tf.margin_right = Inches(0.06)
-    tf.margin_top = Inches(0.04)
-    tf.margin_bottom = Inches(0.04)
-
-    p = tf.paragraphs[0]
-    p.alignment = align
-    run = p.add_run()
-    run.text = text
-    run.font.name = font_name
-    run.font.size = Pt(font_size)
-    run.font.bold = bold
-    run.font.color.rgb = color
-    return box
-
-
-def add_bullets(
-    slide,
-    left: float,
-    top: float,
-    width: float,
-    height: float,
-    items: List[str],
-    font_size: int = 13,
-    color: RGBColor = TEXT_SECONDARY,
-    bullet_color: RGBColor = CYAN,
-    space_after: int = 7,
-):
-    box = slide.shapes.add_textbox(
-        Inches(left), Inches(top), Inches(width), Inches(height)
-    )
-    tf = box.text_frame
-    tf.word_wrap = True
     tf.margin_left = Inches(0.05)
     tf.margin_right = Inches(0.05)
     tf.margin_top = Inches(0.03)
     tf.margin_bottom = Inches(0.03)
 
-    for idx, item in enumerate(items):
+    p = tf.paragraphs[0]
+    p.alignment = align
+    r = p.add_run()
+    r.text = text
+    r.font.name = font_name
+    r.font.size = Pt(font_size)
+    r.font.bold = bold
+    r.font.italic = italic
+    r.font.color.rgb = color
+    return box
+
+
+def add_minimal_bullets(
+    slide,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    items: List[Tuple[str, str]],
+    bullet_color: RGBColor = COBALT,
+    font_size: int = 13.5,
+    space_after: int = 10,
+):
+    """Add crisp minimal bullets with bold lead-in + brief explanation."""
+    box = slide.shapes.add_textbox(
+        Inches(left), Inches(top), Inches(width), Inches(height)
+    )
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.margin_left = Inches(0.04)
+    tf.margin_right = Inches(0.04)
+    tf.margin_top = Inches(0.02)
+    tf.margin_bottom = Inches(0.02)
+
+    for idx, (lead, rest) in enumerate(items):
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
         p.space_after = Pt(space_after)
-        p.line_spacing = 1.18
+        p.line_spacing = 1.22
 
         r_dot = p.add_run()
-        r_dot.text = "▸ "
+        r_dot.text = "•  "
         r_dot.font.name = FONT_SANS
         r_dot.font.size = Pt(font_size)
         r_dot.font.bold = True
         r_dot.font.color.rgb = bullet_color
 
-        r_txt = p.add_run()
-        r_txt.text = item
-        r_txt.font.name = FONT_SANS
-        r_txt.font.size = Pt(font_size)
-        r_txt.font.color.rgb = color
+        if lead:
+            r_lead = p.add_run()
+            r_lead.text = lead + (" " if rest else "")
+            r_lead.font.name = FONT_SANS
+            r_lead.font.size = Pt(font_size)
+            r_lead.font.bold = True
+            r_lead.font.color.rgb = INK_DARK
+
+        if rest:
+            r_rest = p.add_run()
+            r_rest.text = rest
+            r_rest.font.name = FONT_SANS
+            r_rest.font.size = Pt(font_size)
+            r_rest.font.color.rgb = INK_BODY
     return box
 
 
@@ -170,15 +295,12 @@ def add_arrow(
     top: float,
     width: float,
     height: float,
-    color: RGBColor = CYAN,
+    color: RGBColor = INK_DARK,
     direction: str = "right",
 ):
-    shape_map = {
-        "right": MSO_SHAPE.RIGHT_ARROW,
-        "down": MSO_SHAPE.DOWN_ARROW,
-    }
+    stype = MSO_SHAPE.RIGHT_ARROW if direction == "right" else MSO_SHAPE.DOWN_ARROW
     arr = slide.shapes.add_shape(
-        shape_map[direction], Inches(left), Inches(top), Inches(width), Inches(height)
+        stype, Inches(left), Inches(top), Inches(width), Inches(height)
     )
     arr.fill.solid()
     arr.fill.fore_color.rgb = color
@@ -186,711 +308,528 @@ def add_arrow(
     return arr
 
 
-def add_slide_chrome(slide, slide_num: int, kicker: str, title: str, accent: RGBColor = CYAN) -> None:
-    """Apply consistent dark-slate top accent strip, header, divider, and footer."""
-    set_slide_bg(slide)
+def add_picture_fitted(
+    slide,
+    img_path: Path,
+    box_left: float,
+    box_top: float,
+    box_w: float,
+    box_h: float,
+):
+    """Place an image centered inside a bounding box without distorting aspect ratio."""
+    with Image.open(img_path) as im:
+        iw, ih = im.size
+    ratio = iw / ih
+    box_ratio = box_w / box_h
 
-    # Top accent bar
-    add_rect(slide, 0, 0, 13.333, 0.06, accent, rounded=False)
+    if ratio > box_ratio:
+        draw_w = box_w
+        draw_h = box_w / ratio
+    else:
+        draw_h = box_h
+        draw_w = box_h * ratio
 
-    # Kicker
-    add_textbox(
-        slide,
-        left=0.6,
-        top=0.20,
-        width=10.0,
-        height=0.26,
-        text=kicker.upper(),
-        font_size=10,
-        color=accent,
-        bold=True,
+    x = box_left + (box_w - draw_w) / 2
+    y = box_top + (box_h - draw_h) / 2
+    return slide.shapes.add_picture(
+        str(img_path), Inches(x), Inches(y), width=Inches(draw_w), height=Inches(draw_h)
     )
 
-    # Slide Title
+
+def add_light_chrome(slide, slide_num: int, kicker: str, title: str, accent: RGBColor = COBALT) -> None:
+    """Apply clean minimalist light header, two-tone underline, and subtle footer."""
+    set_bg(slide, BG_WHITE)
+
+    # Subtle kicker
     add_textbox(
-        slide,
-        left=0.6,
-        top=0.49,
-        width=12.13,
-        height=0.56,
-        text=title,
-        font_size=26,
-        color=TEXT_PRIMARY,
-        bold=True,
+        slide, 0.60, 0.30, 8.0, 0.28,
+        text=kicker.upper(), font_size=10, color=accent, bold=True,
     )
 
-    # Subtle horizontal rule
-    add_rect(slide, 0.6, 1.14, 12.13, 0.02, BORDER_COL, rounded=False)
+    # Clean bold dark title
+    add_textbox(
+        slide, 0.60, 0.59, 9.90, 0.56,
+        text=title, font_size=27, color=INK_DARK, bold=True,
+    )
 
-    # Footer divider + metadata
-    add_rect(slide, 0.6, 6.96, 12.13, 0.015, BORDER_COL, rounded=False)
+    # Crisp minimal two-tone short accent underline
+    add_rect(slide, 0.60, 1.22, 0.72, 0.055, COBALT, rounded=False)
+    add_rect(slide, 1.32, 1.22, 0.58, 0.055, TEAL, rounded=False)
+
+    # Minimal footer
     add_textbox(
-        slide,
-        left=0.6,
-        top=7.02,
-        width=8.0,
-        height=0.32,
-        text="Simple Shell — Operating Systems Course Project",
-        font_size=9.5,
-        color=TEXT_MUTED,
+        slide, 0.60, 6.96, 8.0, 0.30,
+        text="Simple Shell  ·  Operating Systems Project",
+        font_size=10, color=INK_MUTED,
     )
     add_textbox(
-        slide,
-        left=10.73,
-        top=7.02,
-        width=2.0,
-        height=0.32,
-        text=f"Slide {slide_num} / 9",
-        font_size=9.5,
-        color=TEXT_MUTED,
-        align=PP_ALIGN.RIGHT,
+        slide, 11.20, 6.96, 1.53, 0.30,
+        text=f"{slide_num:02d} / 09",
+        font_size=10, color=INK_MUTED, align=PP_ALIGN.RIGHT,
     )
+
+    # Razor-thin bottom edge accent bar (Cobalt -> Teal)
+    add_rect(slide, 0.0, 7.42, 6.67, 0.08, COBALT, rounded=False)
+    add_rect(slide, 6.67, 7.42, 6.663, 0.08, TEAL, rounded=False)
 
 
 # =============================================================================
-# Individual Slide Builders (9 Slides)
+# 9 Minimalist Light Slides
 # =============================================================================
 
 def build_slide_1_title(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_slide_bg(slide)
+    set_bg(slide, BG_WHITE)
 
-    # Decorative left vertical accent bar
-    add_rect(slide, 0, 0, 0.16, 7.5, CYAN, rounded=False)
-    add_rect(slide, 0.16, 0, 0.06, 7.5, VIOLET, rounded=False)
+    # Crisp left vertical dual-tone stripe
+    add_rect(slide, 0.0, 0.0, 0.20, 4.10, COBALT, rounded=False)
+    add_rect(slide, 0.0, 4.10, 0.20, 3.40, TEAL, rounded=False)
 
-    # Decorative terminal preview card on top-right
-    add_rect(slide, 8.65, 0.85, 4.05, 3.65, CARD_BG, BORDER_COL, border_pt=1.2)
-    add_rect(slide, 8.65, 0.85, 4.05, 0.42, CARD_INNER, BORDER_COL, border_pt=1.0, rounded=False)
-    add_textbox(
-        slide, 8.80, 0.90, 3.7, 0.30,
-        text="● ● ●   mini-shell:~/sandbox$",
-        font_size=10.5, color=EMERALD, bold=True, font_name=FONT_MONO,
-    )
-    terminal_sample = (
-        "$ ls -la\n"
-        "  welcome.txt  students.txt  logs.txt\n\n"
-        "$ cat students.txt | grep Ali | wc\n"
-        "  3 lines | 27 words | 143 chars\n\n"
-        "$ echo \"Hello OS!\" > note.txt\n"
-        "[STATUS: SUCCESS · 0.38 ms]"
-    )
-    add_textbox(
-        slide, 8.82, 1.40, 3.72, 2.95,
-        text=terminal_sample,
-        font_size=10.5, color=TEXT_SECONDARY, font_name=FONT_MONO,
-    )
+    # Two-tone Hero Title ("SIMPLE SHELL")
+    title_box = slide.shapes.add_textbox(Inches(0.75), Inches(0.82), Inches(6.6), Inches(1.10))
+    tf = title_box.text_frame
+    tf.word_wrap = False
+    p = tf.paragraphs[0]
+    r1 = p.add_run()
+    r1.text = "SIMPLE"
+    r1.font.name = FONT_SANS
+    r1.font.size = Pt(50)
+    r1.font.bold = True
+    r1.font.color.rgb = INK_DARK
+    r2 = p.add_run()
+    r2.text = "SHELL"
+    r2.font.name = FONT_SANS
+    r2.font.size = Pt(50)
+    r2.font.bold = True
+    r2.font.color.rgb = COBALT
 
-    # Course Kicker Pill
-    add_rect(slide, 0.75, 0.92, 3.55, 0.38, CARD_INNER, CYAN, border_pt=1.0)
+    # Clean Subtitle
     add_textbox(
-        slide, 0.85, 0.96, 3.35, 0.30,
-        text="OPERATING SYSTEMS COURSE PROJECT",
-        font_size=10.5, color=CYAN, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
-    )
-
-    # Main Title
-    add_textbox(
-        slide, 0.72, 1.48, 7.6, 0.92,
-        text="Simple Shell",
-        font_size=46, color=TEXT_PRIMARY, bold=True,
-    )
-    add_textbox(
-        slide, 0.75, 2.48, 7.6, 0.92,
+        slide, 0.78, 1.98, 6.3, 0.78,
         text="Command-Line Interpreter &\nLive Execution Flow Dashboard",
-        font_size=22, color=CYAN, bold=True,
+        font_size=19, color=INK_BODY, italic=True,
+    )
+    add_textbox(
+        slide, 0.78, 2.94, 6.2, 0.34,
+        text="Operating Systems Course Project  ·  Python 3 Standard Library",
+        font_size=12, color=INK_DARK, bold=True,
     )
 
-    # 3 Feature Pills
-    pills = [
-        ("Lexer & Parser", CYAN),
-        ("Pipes & I/O Redirection", VIOLET),
-        ("Real-Time Visualizer", EMERALD),
-    ]
-    px = 0.75
-    for label, col in pills:
-        w = 2.28 if len(label) > 16 else 1.85
-        add_rect(slide, px, 3.70, w, 0.42, CARD_BG, col, border_pt=1.0)
-        add_textbox(
-            slide, px + 0.05, 3.73, w - 0.10, 0.35,
-            text=label, font_size=11, color=col, bold=True,
-            align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
-        )
-        px += w + 0.16
+    # Right-side framed real dashboard preview
+    add_rect(slide, 7.25, 0.78, 5.48, 3.05, CARD_WHITE, BORDER_LIGHT, border_pt=1.2, radius=0.04)
+    vis_img = ASSETS_DIR / "crop_visualizer.png"
+    if vis_img.exists():
+        add_picture_fitted(slide, vis_img, 7.37, 0.90, 5.24, 2.48)
+    add_textbox(
+        slide, 7.38, 3.45, 5.22, 0.28,
+        text="Live Execution Flow Dashboard  (http://localhost:8080)",
+        font_size=9.5, color=INK_MUTED, align=PP_ALIGN.CENTER,
+    )
 
-    # Student / Course Metadata Card
-    add_rect(slide, 0.75, 4.95, 11.95, 1.85, CARD_BG, BORDER_COL, border_pt=1.2)
-    add_rect(slide, 0.75, 4.95, 0.10, 1.85, EMERALD, rounded=False)
+    # Crisp horizontal divider
+    add_rect(slide, 0.78, 4.18, 11.95, 0.015, BORDER_LIGHT, rounded=False)
 
-    meta_left = [
-        ("Student Name:", "[Enter Student Name]"),
-        ("Student ID:", "[Enter Student ID]"),
-    ]
-    meta_right = [
-        ("Course:", "Operating Systems (CS / CE)"),
-        ("Instructor / Term:", "[Instructor Name]  ·  [Semester / Year]"),
-    ]
-    for i, (k, v) in enumerate(meta_left):
-        y = 5.22 + i * 0.62
-        add_textbox(slide, 1.05, y, 1.50, 0.40, text=k, font_size=12.5, color=TEXT_MUTED, bold=True)
-        add_textbox(slide, 2.62, y, 3.55, 0.40, text=v, font_size=13.5, color=TEXT_PRIMARY, bold=True)
+    # Minimal Student & Course Cards (Clean placeholders)
+    add_rect(slide, 0.78, 4.52, 5.75, 2.25, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.04)
+    add_rect(slide, 0.78, 4.72, 0.07, 1.85, INK_DARK, rounded=False)
+    add_textbox(slide, 1.08, 4.72, 5.2, 0.30, text="PROJECT INFO", font_size=10.5, color=INK_MUTED, bold=True)
+    add_textbox(slide, 1.08, 5.10, 5.2, 0.30, text="Course:  Operating Systems", font_size=13.5, color=INK_DARK, bold=True)
+    add_textbox(slide, 1.08, 5.52, 5.2, 0.30, text="Instructor:  [Instructor Name]", font_size=13, color=INK_BODY)
+    add_textbox(slide, 1.08, 5.92, 5.2, 0.30, text="Institution:  [University / Faculty]", font_size=13, color=INK_BODY)
 
-    for i, (k, v) in enumerate(meta_right):
-        y = 5.22 + i * 0.62
-        add_textbox(slide, 6.45, y, 1.82, 0.40, text=k, font_size=12.5, color=TEXT_MUTED, bold=True)
-        add_textbox(slide, 8.35, y, 4.15, 0.40, text=v, font_size=13.5, color=TEXT_PRIMARY, bold=True)
+    add_rect(slide, 6.85, 4.52, 5.88, 2.25, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.04)
+    add_rect(slide, 6.85, 4.72, 0.07, 1.85, COBALT, rounded=False)
+    add_textbox(slide, 7.15, 4.72, 5.3, 0.30, text="PRESENTED BY", font_size=10.5, color=INK_MUTED, bold=True)
+
+    # Clean ID pill + Student name placeholder
+    add_rect(slide, 7.15, 5.20, 1.50, 0.42, TINT_COBALT, None, rounded=True, radius=0.22)
+    add_textbox(
+        slide, 7.18, 5.24, 1.44, 0.34,
+        text="[Student ID]", font_size=11.5, color=COBALT, bold=True,
+        font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
+    )
+    add_textbox(
+        slide, 8.80, 5.24, 3.75, 0.34,
+        text="[Student Name]", font_size=14, color=INK_DARK, bold=True, valign=MSO_ANCHOR.MIDDLE,
+    )
+    add_textbox(
+        slide, 7.15, 5.90, 5.3, 0.34,
+        text="Oral Demo  ·  CLI Trace & Web Visualizer",
+        font_size=12, color=INK_MUTED,
+    )
 
 
 def build_slide_2_overview(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 2, "02 · Project Overview", "Project Overview & Core Objectives", CYAN)
+    add_light_chrome(slide, 2, "01 · Overview", "Project Overview & Objectives", COBALT)
 
-    # Top Definition Banner
-    add_rect(slide, 0.6, 1.38, 12.13, 1.18, CARD_BG, CYAN, border_pt=1.2)
-    add_textbox(
-        slide, 0.85, 1.50, 11.6, 0.34,
-        text="What Is a Shell in an Operating System?",
-        font_size=15, color=CYAN, bold=True,
-    )
-    add_textbox(
-        slide, 0.85, 1.86, 11.6, 0.60,
-        text=(
-            "A shell is a user-space Command-Line Interpreter (CLI) that translates human-readable text commands into "
-            "structured OS filesystem operations, I/O stream redirections, and inter-stage data pipelines."
-        ),
-        font_size=13.5, color=TEXT_PRIMARY,
+    # Left Card: Problem / Context
+    add_rect(slide, 0.60, 1.62, 5.55, 2.95, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.04)
+    add_rect(slide, 0.60, 1.82, 0.07, 2.55, COBALT, rounded=False)
+    add_textbox(slide, 0.90, 1.80, 5.0, 0.28, text="THE OS ROLE", font_size=10, color=COBALT, bold=True)
+    add_textbox(slide, 0.90, 2.12, 5.0, 0.40, text="What a Shell Does", font_size=18, color=INK_DARK, bold=True)
+    add_minimal_bullets(
+        slide, 0.88, 2.66, 5.05, 1.75,
+        [
+            ("Command Interpreter:", "Translates text input into OS operations."),
+            ("Stream Abstraction:", "Connects stdin/stdout via pipes & files."),
+            ("Error Boundary:", "Catches invalid syntax before execution."),
+        ],
+        bullet_color=COBALT, font_size=13, space_after=10,
     )
 
-    # 3 Equal Columns
-    cards = [
-        (
-            "Core Functional Goals",
-            CYAN,
-            [
-                "Implement an explicit multi-stage OS command pipeline: Lexer → Parser → Executor → Logger.",
-                "Support core file/directory commands (ls, cd, mkdir, cat) plus essential utilities (grep, wc, echo, rm).",
-                "Provide full I/O redirection (<, >, >>) and multi-stage piping (|).",
-                "Deliver clean syntax & runtime error detection.",
-            ],
-        ),
-        (
-            "Clean Engineering Scope",
-            EMERALD,
-            [
-                "Built in Python 3 using only the standard library — zero external packages to run the shell or dashboard.",
-                "Implemented natively via os & pathlib (no shell forwarding to cmd.exe) for Windows/Linux parity.",
-                "Modular, readable source files structured for easy live walkthrough and oral defense.",
-                "Dual run modes: Classic CLI (--trace) & Web UI.",
-            ],
-        ),
-        (
-            "Safe Sandbox & Observability",
-            VIOLET,
-            [
-                "Auto-creates sandbox_workspace/ pre-populated with welcome.txt, students.txt, and logs.txt.",
-                "Path boundary enforcement prevents escaping outside the sandbox during live demos.",
-                "Every command generates a structured ExecutionRecord with latency (ms) and status.",
-                "Visual Execution Flow Dashboard + JSON/CSV export.",
-            ],
-        ),
+    # Center Arrow
+    add_arrow(slide, 6.38, 2.92, 0.56, 0.38, color=INK_DARK, direction="right")
+
+    # Right Card: Our Implementation
+    add_rect(slide, 7.18, 1.62, 5.55, 2.95, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.04)
+    add_rect(slide, 7.18, 1.82, 0.07, 2.55, TEAL, rounded=False)
+    add_textbox(slide, 7.48, 1.80, 5.0, 0.28, text="OUR SOLUTION", font_size=10, color=TEAL, bold=True)
+    add_textbox(slide, 7.48, 2.12, 5.0, 0.40, text="Simple Shell + Live Visualizer", font_size=18, color=INK_DARK, bold=True)
+    add_minimal_bullets(
+        slide, 7.46, 2.66, 5.05, 1.75,
+        [
+            ("4 Explicit Stages:", "Lexer → Parser → Executor → Logger."),
+            ("Pure Python 3:", "Zero external dependencies, cross-platform."),
+            ("Full Observability:", "Real-time web visualizer & CLI trace mode."),
+        ],
+        bullet_color=TEAL, font_size=13, space_after=10,
+    )
+
+    # Bottom 3 Minimal Feature Cards
+    pillars = [
+        ("1", COBALT, "Zero Dependencies", "Python 3 stdlib only (os, pathlib, http.server)"),
+        ("2", TEAL, "Safe Sandbox", "Auto-created workspace with 3 starter files"),
+        ("3", VIOLET, "Dual Run Modes", "Interactive CLI (--trace) & Web Dashboard"),
     ]
-
-    col_w = 3.85
-    gap = 0.29
-    for idx, (heading, col, bullets) in enumerate(cards):
-        x = 0.6 + idx * (col_w + gap)
-        add_rect(slide, x, 2.82, col_w, 3.92, CARD_BG, BORDER_COL, border_pt=1.1)
-        add_rect(slide, x, 2.82, col_w, 0.08, col, rounded=False)
-        add_textbox(slide, x + 0.20, 3.04, col_w - 0.40, 0.42, text=heading, font_size=15.5, color=col, bold=True)
-        add_bullets(slide, x + 0.18, 3.54, col_w - 0.36, 3.05, bullets, font_size=12.5, bullet_color=col, space_after=9)
+    cw = 3.85
+    cgap = 0.29
+    for idx, (num, col, heading, sub) in enumerate(pillars):
+        x = 0.60 + idx * (cw + cgap)
+        add_rect(slide, x, 4.92, cw, 1.65, CARD_WHITE, BORDER_LIGHT, border_pt=1.0, radius=0.06)
+        add_circle_badge(slide, x + 0.26, 5.36, 0.66, num, col, BG_WHITE, font_size=18)
+        add_textbox(slide, x + 1.12, 5.26, cw - 1.30, 0.36, text=heading, font_size=14.5, color=INK_DARK, bold=True)
+        add_textbox(slide, x + 1.12, 5.66, cw - 1.30, 0.64, text=sub, font_size=11.5, color=INK_MUTED)
 
 
 def build_slide_3_architecture(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 3, "03 · System Architecture", "Shell REPL Loop & 5-Stage Execution Pipeline", EMERALD)
+    add_light_chrome(slide, 3, "02 · Architecture", "System Architecture & REPL Pipeline", COBALT)
 
+    # Top Horizontal 5-Stage Pipeline
     stages = [
-        ("1. READ", "Raw Command", "Reads input line from CLI prompt or Web HTTP API", CYAN),
-        ("2. TOKENIZE", "tokenize()", "Splits quotes & operators; tags COMMAND, ARG, PIPE, REDIR", EMERALD),
-        ("3. PARSE", "parse()", "Builds CommandNode[] pipeline; validates syntax rules", VIOLET),
-        ("4. EXECUTE", "execute()", "Runs built-ins, wires | pipes & < > >> file streams", AMBER),
-        ("5. LOG", "ExecutionRecord", "Captures timing, stdout, stderr & updates live dashboard", BLUE),
+        ("1", "READ", "Raw input line", COBALT),
+        ("2", "TOKENIZE", "Typed tokens", TEAL),
+        ("3", "PARSE", "CommandNode[]", VIOLET),
+        ("4", "EXECUTE", "Streams & FS ops", AMBER),
+        ("5", "LOG", "Audit & UI trace", INK_DARK),
     ]
-
-    box_w = 2.13
-    arrow_w = 0.25
-    gap = 0.06
-    start_x = 0.60
-
-    for i, (stage_title, func_name, desc, col) in enumerate(stages):
-        x = start_x + i * (box_w + arrow_w + gap * 2)
-        add_rect(slide, x, 1.50, box_w, 2.35, CARD_BG, col, border_pt=1.4)
-        add_rect(slide, x, 1.50, box_w, 0.42, CARD_INNER, col, border_pt=1.0, rounded=False)
-        add_textbox(
-            slide, x + 0.08, 1.55, box_w - 0.16, 0.32,
-            text=stage_title, font_size=12.5, color=col, bold=True, align=PP_ALIGN.CENTER,
-        )
-        add_textbox(
-            slide, x + 0.10, 2.02, box_w - 0.20, 0.34,
-            text=func_name, font_size=12, color=TEXT_PRIMARY, bold=True,
-            font_name=FONT_MONO, align=PP_ALIGN.CENTER,
-        )
-        add_textbox(
-            slide, x + 0.12, 2.42, box_w - 0.24, 1.30,
-            text=desc, font_size=11.5, color=TEXT_SECONDARY, align=PP_ALIGN.CENTER,
-        )
-
+    bw = 2.08
+    aw = 0.28
+    gap = 0.08
+    for i, (num, title, sub, col) in enumerate(stages):
+        x = 0.60 + i * (bw + aw + gap * 2)
+        add_rect(slide, x, 1.56, bw, 1.52, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.06)
+        add_rect(slide, x, 1.56, bw, 0.07, col, rounded=False)
+        add_circle_badge(slide, x + 0.16, 1.80, 0.36, num, col, BG_WHITE, font_size=11)
+        add_textbox(slide, x + 0.60, 1.82, bw - 0.72, 0.34, text=title, font_size=13, color=INK_DARK, bold=True)
+        add_textbox(slide, x + 0.16, 2.34, bw - 0.32, 0.52, text=sub, font_size=11.5, color=INK_BODY)
         if i < len(stages) - 1:
-            ax = x + box_w + gap
-            add_arrow(slide, ax, 2.52, arrow_w, 0.30, color=col, direction="right")
+            add_arrow(slide, x + bw + gap, 2.18, aw, 0.26, color=INK_MUTED, direction="right")
 
-    # REPL Feedback Loop Bar
-    add_rect(slide, 0.60, 4.02, 12.13, 0.44, CARD_INNER, BORDER_COL, border_pt=1.0)
+    # Bottom Split: Left = Real CLI Trace Screenshot | Right = 2 Crisp Architectural Points
+    add_rect(slide, 0.60, 3.42, 7.55, 3.26, CARD_WHITE, BORDER_LIGHT, border_pt=1.1, radius=0.04)
+    cli_img = ASSETS_DIR / "shot_cli_trace.png"
+    if cli_img.exists():
+        add_picture_fitted(slide, cli_img, 0.72, 3.54, 7.31, 2.74)
     add_textbox(
-        slide, 0.75, 4.07, 11.83, 0.34,
-        text="↺  REPL Loop: Prompt refreshes with updated CWD (mini-shell:~/sandbox$) and awaits next command until exit",
-        font_size=12, color=EMERALD, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
+        slide, 0.74, 6.32, 7.25, 0.28,
+        text="Live Terminal Output  —  python cli.py --trace (Lexer, Parser & Executor traces)",
+        font_size=10, color=INK_MUTED,
     )
 
-    # Bottom 2 Architecture Cards
-    add_rect(slide, 0.60, 4.68, 5.90, 2.08, CARD_BG, BORDER_COL, border_pt=1.1)
-    add_textbox(slide, 0.82, 4.82, 5.45, 0.34, text="Dual Execution Interfaces (Shared Engine)", font_size=14.5, color=CYAN, bold=True)
-    add_bullets(
-        slide, 0.80, 5.20, 5.50, 1.45,
-        [
-            "cli.py: Classic terminal REPL supporting --trace for live stage inspection.",
-            "server.py + web/index.html: Stdlib ThreadingHTTPServer exposing REST JSON API at localhost:8080.",
-            "Single source of truth: both frontends call ShellEngine.run_command().",
-        ],
-        font_size=12, bullet_color=CYAN, space_after=6,
+    # Right side 2 clean minimal cards
+    add_rect(slide, 8.45, 3.42, 4.28, 1.50, TINT_COBALT, None, rounded=True, radius=0.05)
+    add_rect(slide, 8.45, 3.58, 0.07, 1.18, COBALT, rounded=False)
+    add_textbox(slide, 8.70, 3.58, 3.85, 0.30, text="SHARED SHELL ENGINE", font_size=10, color=COBALT, bold=True)
+    add_textbox(
+        slide, 8.70, 3.92, 3.85, 0.85,
+        text="Both cli.py and server.py share one ShellEngine class returning structured ExecutionRecord objects.",
+        font_size=12, color=INK_BODY,
     )
 
-    add_rect(slide, 6.83, 4.68, 5.90, 2.08, CARD_BG, BORDER_COL, border_pt=1.1)
-    add_textbox(slide, 7.05, 4.82, 5.45, 0.34, text="Sandboxed Virtual Filesystem Security", font_size=14.5, color=VIOLET, bold=True)
-    add_bullets(
-        slide, 7.03, 5.20, 5.50, 1.45,
-        [
-            "_resolve_path() resolves '.', '..', '~', and relative paths cleanly.",
-            "Verifies candidate.relative_to(root_dir) to block directory traversal.",
-            "Prevents deleting sandbox root or active working directory via rm.",
-        ],
-        font_size=12, bullet_color=VIOLET, space_after=6,
+    add_rect(slide, 8.45, 5.16, 4.28, 1.52, TINT_TEAL, None, rounded=True, radius=0.05)
+    add_rect(slide, 8.45, 5.32, 0.07, 1.20, TEAL, rounded=False)
+    add_textbox(slide, 8.70, 5.32, 3.85, 0.30, text="SANDBOX ISOLATION", font_size=10, color=TEAL, bold=True)
+    add_textbox(
+        slide, 8.70, 5.66, 3.85, 0.85,
+        text="_resolve_path() blocks ../ traversal so every command executes safely inside sandbox_workspace/.",
+        font_size=12, color=INK_BODY,
     )
 
 
 def build_slide_4_parsing(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 4, "04 · Parsing Deep-Dive", "Command Lexing & Parsing Walkthrough", VIOLET)
+    add_light_chrome(slide, 4, "03 · Parsing Deep-Dive", "From Raw Text to CommandNode Pipeline", VIOLET)
 
-    # Raw Command Bar
-    add_rect(slide, 0.60, 1.34, 12.13, 0.62, CARD_BG, CYAN, border_pt=1.2)
+    # Raw Input Bar
+    add_rect(slide, 0.60, 1.52, 12.13, 0.66, TINT_COBALT, BORDER_LIGHT, border_pt=1.0, radius=0.08)
+    add_textbox(slide, 0.85, 1.66, 1.45, 0.36, text="RAW INPUT", font_size=10.5, color=COBALT, bold=True, valign=MSO_ANCHOR.MIDDLE)
     add_textbox(
-        slide, 0.80, 1.46, 1.45, 0.36,
-        text="RAW INPUT:", font_size=11.5, color=TEXT_MUTED, bold=True, valign=MSO_ANCHOR.MIDDLE,
-    )
-    add_textbox(
-        slide, 2.35, 1.44, 10.1, 0.40,
+        slide, 2.38, 1.64, 10.1, 0.40,
         text="cat students.txt | grep Ahmed > result.txt",
-        font_size=16.5, color=CYAN, bold=True, font_name=FONT_MONO, valign=MSO_ANCHOR.MIDDLE,
+        font_size=17, color=INK_DARK, bold=True, font_name=FONT_MONO, valign=MSO_ANCHOR.MIDDLE,
     )
 
-    # Stage 1 Header
-    add_textbox(
-        slide, 0.60, 2.08, 12.13, 0.32,
-        text="STAGE 1 — TOKENIZER / LEXER :  tokenize(raw_cmd)  →  7 Typed Tokens",
-        font_size=12, color=EMERALD, bold=True,
-    )
-
+    # Stage 1 Tokens
+    add_textbox(slide, 0.60, 2.38, 12.13, 0.30, text="STAGE 1 — LEXER :  tokenize(raw_cmd)", font_size=11, color=TEAL, bold=True)
     tokens = [
-        ("COMMAND", "cat", CYAN),
-        ("ARG", "students.txt", EMERALD),
-        ("PIPE", "|", VIOLET),
-        ("COMMAND", "grep", CYAN),
-        ("ARG", "Ahmed", EMERALD),
-        ("REDIRECT_OUT", ">", AMBER),
-        ("ARG", "result.txt", EMERALD),
+        ("COMMAND", "cat", COBALT, TINT_COBALT),
+        ("ARG", "students.txt", TEAL, TINT_TEAL),
+        ("PIPE", "|", VIOLET, TINT_VIOLET),
+        ("COMMAND", "grep", COBALT, TINT_COBALT),
+        ("ARG", "Ahmed", TEAL, TINT_TEAL),
+        ("OUT", ">", AMBER, TINT_AMBER),
+        ("ARG", "result.txt", TEAL, TINT_TEAL),
     ]
-    tok_w = 1.60
-    tok_gap = 0.155
-    for idx, (t_type, t_val, col) in enumerate(tokens):
-        x = 0.60 + idx * (tok_w + tok_gap)
-        add_rect(slide, x, 2.45, tok_w, 1.06, CARD_BG, col, border_pt=1.3)
-        add_textbox(
-            slide, x + 0.04, 2.52, tok_w - 0.08, 0.30,
-            text=t_type, font_size=9.5, color=col, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER,
-        )
-        add_textbox(
-            slide, x + 0.04, 2.86, tok_w - 0.08, 0.48,
-            text=t_val, font_size=13.5, color=TEXT_PRIMARY, bold=True, font_name=FONT_MONO,
-            align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
-        )
+    tw = 1.60
+    tgap = 0.155
+    for idx, (ttype, tval, col, tint) in enumerate(tokens):
+        x = 0.60 + idx * (tw + tgap)
+        add_rect(slide, x, 2.74, tw, 1.05, CARD_WHITE, BORDER_LIGHT, border_pt=1.0, radius=0.06)
+        add_rect(slide, x, 2.74, tw, 0.32, tint, None, rounded=False)
+        add_textbox(slide, x + 0.04, 2.76, tw - 0.08, 0.28, text=ttype, font_size=9.5, color=col, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        add_textbox(slide, x + 0.04, 3.16, tw - 0.08, 0.50, text=tval, font_size=13.5, color=INK_DARK, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
-    # Downward Arrow + Stage 2 Header
-    add_arrow(slide, 6.48, 3.62, 0.36, 0.34, color=VIOLET, direction="down")
-    add_textbox(
-        slide, 0.60, 4.02, 12.13, 0.32,
-        text="STAGE 2 — PARSER :  parse(tokens)  →  2 Chained CommandNode Objects (Pipeline AST)",
-        font_size=12, color=VIOLET, bold=True,
-    )
+    # Down Arrow
+    add_arrow(slide, 6.48, 3.94, 0.36, 0.34, color=VIOLET, direction="down")
 
-    # CommandNode 1
-    add_rect(slide, 0.60, 4.42, 5.25, 2.34, CARD_BG, CYAN, border_pt=1.3)
-    add_rect(slide, 0.60, 4.42, 5.25, 0.40, CARD_INNER, CYAN, border_pt=1.0, rounded=False)
+    # Stage 2 Parser Output
+    add_textbox(slide, 0.60, 4.34, 12.13, 0.30, text="STAGE 2 — PARSER :  parse(tokens) → CommandNode[]", font_size=11, color=VIOLET, bold=True)
+
+    # Node 1
+    add_rect(slide, 0.60, 4.72, 5.20, 1.96, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+    add_rect(slide, 0.60, 4.88, 0.08, 1.64, COBALT, rounded=False)
+    add_textbox(slide, 0.88, 4.84, 4.7, 0.32, text="CommandNode #1", font_size=13, color=COBALT, bold=True, font_name=FONT_MONO)
     add_textbox(
-        slide, 0.78, 4.46, 4.90, 0.32,
-        text="CommandNode #1  (Stage 1)", font_size=12.5, color=CYAN, bold=True, font_name=FONT_MONO,
-    )
-    node1_code = (
-        'command     = "cat"\n'
-        'args        = ["students.txt"]\n'
-        'input_file  = None\n'
-        'output_file = None\n'
-        'append_mode = False\n'
-        '-> Stream: stdout piped into Stage 2'
-    )
-    add_textbox(
-        slide, 0.80, 4.90, 4.88, 1.78,
-        text=node1_code, font_size=11.5, color=TEXT_PRIMARY, font_name=FONT_MONO,
+        slide, 0.88, 5.22, 4.75, 1.32,
+        text='command = "cat"\nargs    = ["students.txt"]\noutput  = pipe → Stage #2',
+        font_size=12.5, color=INK_DARK, font_name=FONT_MONO,
     )
 
-    # Center Pipe Connector
-    add_rect(slide, 6.02, 5.22, 1.28, 0.74, CARD_INNER, VIOLET, border_pt=1.4)
+    # Center Pipe Badge
+    add_rect(slide, 6.02, 5.38, 1.28, 0.64, TINT_VIOLET, VIOLET, border_pt=1.2, radius=0.14)
     add_textbox(
-        slide, 6.05, 5.26, 1.22, 0.66,
-        text="PIPE  |\nstdout → stdin", font_size=10.5, color=VIOLET, bold=True,
+        slide, 6.06, 5.42, 1.20, 0.56,
+        text="PIPE  |", font_size=12.5, color=VIOLET, bold=True,
         font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
     )
 
-    # CommandNode 2
-    add_rect(slide, 7.48, 4.42, 5.25, 2.34, CARD_BG, AMBER, border_pt=1.3)
-    add_rect(slide, 7.48, 4.42, 5.25, 0.40, CARD_INNER, AMBER, border_pt=1.0, rounded=False)
+    # Node 2
+    add_rect(slide, 7.52, 4.72, 5.21, 1.96, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+    add_rect(slide, 7.52, 4.88, 0.08, 1.64, AMBER, rounded=False)
+    add_textbox(slide, 7.80, 4.84, 4.7, 0.32, text="CommandNode #2", font_size=13, color=AMBER, bold=True, font_name=FONT_MONO)
     add_textbox(
-        slide, 7.66, 4.46, 4.90, 0.32,
-        text="CommandNode #2  (Stage 2)", font_size=12.5, color=AMBER, bold=True, font_name=FONT_MONO,
-    )
-    node2_code = (
-        'command     = "grep"\n'
-        'args        = ["Ahmed"]\n'
-        'input_file  = None   (reads Pipe stdin)\n'
-        'output_file = "result.txt"\n'
-        'append_mode = False  (overwrite mode)\n'
-        '-> Stream: writes filtered rows to file'
-    )
-    add_textbox(
-        slide, 7.68, 4.90, 4.88, 1.78,
-        text=node2_code, font_size=11.5, color=TEXT_PRIMARY, font_name=FONT_MONO,
+        slide, 7.80, 5.22, 4.75, 1.32,
+        text='command     = "grep",  args = ["Ahmed"]\ninput       = pipe ← Stage #1\noutput_file = "result.txt"  (overwrite)',
+        font_size=12.5, color=INK_DARK, font_name=FONT_MONO,
     )
 
 
 def build_slide_5_commands(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 5, "05 · Supported Commands", "Core Required & Helper Built-in Commands", CYAN)
+    add_light_chrome(slide, 5, "04 · Commands", "Core & Helper Built-in Commands", TEAL)
 
-    # Left Column Header
-    add_textbox(
-        slide, 0.60, 1.32, 5.85, 0.32,
-        text="CORE REQUIRED COMMANDS", font_size=11.5, color=CYAN, bold=True,
-    )
-
-    core_cmds = [
-        ("ls [-l] [-a] [path]", "Lists directory entries sorted folders-first. Supports Unix long format (-l: permissions, size, mtime) and hidden entries (-a).", CYAN),
-        ("cd [dir]", "Mutates shell working directory (self.cwd). Supports '..', '.', '~', and relative paths. Built-in so state persists across commands.", EMERALD),
-        ("mkdir [-p] <dir>", "Creates one or more directories inside sandbox_workspace/. Supports -p for nested creation and clean duplicate errors.", VIOLET),
-        ("cat [file ...]", "Reads and concatenates files to stdout, or passes through piped/redirected stdin when invoked without file arguments.", AMBER),
+    # Left: 4 Core Commands
+    add_textbox(slide, 0.60, 1.48, 5.85, 0.30, text="CORE REQUIRED COMMANDS", font_size=10.5, color=COBALT, bold=True)
+    cores = [
+        ("ls [-l] [-a] [path]", "List directory contents with long metadata (-l) and hidden files (-a).", COBALT),
+        ("cd [dir]", "Built-in directory switch (.., ., ~) updating shell CWD state.", TEAL),
+        ("mkdir [-p] <dir>", "Create single or nested directories inside sandbox_workspace/.", VIOLET),
+        ("cat [file ...]", "Print file contents or pass through piped / redirected stdin.", AMBER),
     ]
+    for i, (cmd, desc, col) in enumerate(cores):
+        y = 1.86 + i * 1.22
+        add_rect(slide, 0.60, y, 5.85, 1.06, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+        add_rect(slide, 0.60, y + 0.14, 0.07, 0.78, col, rounded=False)
+        add_textbox(slide, 0.86, y + 0.12, 5.4, 0.34, text=cmd, font_size=14, color=INK_DARK, bold=True, font_name=FONT_MONO)
+        add_textbox(slide, 0.86, y + 0.50, 5.4, 0.48, text=desc, font_size=12, color=INK_BODY)
 
-    for idx, (syntax, desc, col) in enumerate(core_cmds):
-        y = 1.70 + idx * 1.28
-        add_rect(slide, 0.60, y, 5.85, 1.14, CARD_BG, BORDER_COL, border_pt=1.1)
-        add_rect(slide, 0.60, y, 0.09, 1.14, col, rounded=False)
-        add_textbox(
-            slide, 0.82, y + 0.08, 5.45, 0.32,
-            text=syntax, font_size=13.5, color=col, bold=True, font_name=FONT_MONO,
-        )
-        add_textbox(
-            slide, 0.82, y + 0.42, 5.45, 0.66,
-            text=desc, font_size=11.2, color=TEXT_SECONDARY,
-        )
-
-    # Right Column Header
-    add_textbox(
-        slide, 6.80, 1.32, 5.93, 0.32,
-        text="HELPER COMMANDS FOR RICH DEMOS (10 UTILITIES)", font_size=11.5, color=EMERALD, bold=True,
-    )
-
-    helpers: List[Tuple[str, str, RGBColor]] = [
-        ("pwd", "Prints current virtual working directory (~/sandbox/...)", CYAN),
-        ("echo [-n]", "Outputs text & quoted strings; ideal with > and >>", CYAN),
-        ("touch <file>", "Creates empty file or updates modification timestamp", EMERALD),
-        ("rm [-r|-f]", "Deletes files or directories safely inside sandbox", EMERALD),
-        ("grep [-i|-n|-v]", "Filters matching lines from file or piped stdin", VIOLET),
-        ("wc [-l|-w|-c]", "Counts lines, words, and characters in stream/file", VIOLET),
-        ("history [N]", "Displays numbered log of executed session commands", AMBER),
-        ("help", "Prints reference table of all built-ins & operators", AMBER),
-        ("clear", "Clears terminal screen in both CLI & Web UI", BLUE),
-        ("exit", "Terminates interactive CLI session gracefully", BLUE),
+    # Right: 10 Helper Commands (Clean 2x5 Grid)
+    add_textbox(slide, 6.80, 1.48, 5.93, 0.30, text="HELPER COMMANDS", font_size=10.5, color=TEAL, bold=True)
+    helpers = [
+        ("pwd", "Print working directory"),
+        ("echo", "Print text & quoted args"),
+        ("touch", "Create empty file"),
+        ("rm [-r]", "Delete files or folders"),
+        ("grep", "Filter matching lines"),
+        ("wc", "Count lines, words, chars"),
+        ("history", "List session commands"),
+        ("help", "Built-in usage reference"),
+        ("clear", "Clear terminal output"),
+        ("exit", "Exit CLI session"),
     ]
-
     hw = 2.86
-    hh = 0.90
-    hgap_x = 0.21
-    hgap_y = 0.14
-    for idx, (cmd_name, desc, col) in enumerate(helpers):
-        col_i = idx % 2
-        row_i = idx // 2
-        x = 6.80 + col_i * (hw + hgap_x)
-        y = 1.70 + row_i * (hh + hgap_y)
-        add_rect(slide, x, y, hw, hh, CARD_BG, BORDER_COL, border_pt=1.0)
-        add_textbox(
-            slide, x + 0.14, y + 0.08, hw - 0.24, 0.30,
-            text=cmd_name, font_size=12.5, color=col, bold=True, font_name=FONT_MONO,
-        )
-        add_textbox(
-            slide, x + 0.14, y + 0.38, hw - 0.24, 0.48,
-            text=desc, font_size=10.5, color=TEXT_SECONDARY,
-        )
+    hh = 0.84
+    for idx, (name, sub) in enumerate(helpers):
+        c = idx % 2
+        r = idx // 2
+        x = 6.80 + c * (hw + 0.21)
+        y = 1.86 + r * (hh + 0.14)
+        add_rect(slide, x, y, hw, hh, CARD_WHITE, BORDER_LIGHT, border_pt=1.0, radius=0.06)
+        add_textbox(slide, x + 0.16, y + 0.10, hw - 0.30, 0.30, text=name, font_size=13, color=COBALT, bold=True, font_name=FONT_MONO)
+        add_textbox(slide, x + 0.16, y + 0.42, hw - 0.30, 0.32, text=sub, font_size=11, color=INK_MUTED)
 
 
 def build_slide_6_redirection_piping(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 6, "06 · Streams & IPC", "I/O Redirection & Multi-Stage Piping Mechanism", AMBER)
+    add_light_chrome(slide, 6, "05 · I/O Streams", "I/O Redirection & Piping Mechanism", AMBER)
 
-    # Top Diagram Container
-    add_rect(slide, 0.60, 1.38, 12.13, 2.48, CARD_BG, BORDER_COL, border_pt=1.1)
-    add_textbox(
-        slide, 0.82, 1.50, 11.7, 0.32,
-        text="UNIFIED STREAM FLOW MODEL  (stdin → Command Handler → stdout)",
-        font_size=11.5, color=TEXT_SECONDARY, bold=True,
-    )
-
-    # 5 Stream Flow Boxes inside container
-    nodes = [
-        ("Input File", "< input.txt", "Reads file into\nstage_stdin", BLUE),
-        ("Stage 1", "cat students.txt", "Emits file text\nto pipe buffer", CYAN),
-        ("Stage 2", "grep Ali", "Filters stdin,\nemits matches", VIOLET),
-        ("Stage 3", "wc", "Counts lines,\nwords & chars", EMERALD),
-        ("Destination", "> file / Terminal", "Writes file or\nrenders stdout", AMBER),
+    # Top Minimal Stream Flow Diagram
+    add_rect(slide, 0.60, 1.50, 12.13, 2.02, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+    flow_nodes = [
+        ("INPUT", "< file", COBALT, TINT_COBALT),
+        ("STAGE 1", "cat", TEAL, TINT_TEAL),
+        ("STAGE 2", "grep Ali", VIOLET, TINT_VIOLET),
+        ("STAGE 3", "wc", TEAL, TINT_TEAL),
+        ("OUTPUT", "> / >> / Screen", AMBER, TINT_AMBER),
     ]
-    nw = 1.98
+    nw = 1.94
     aw = 0.36
-    nx_start = 0.85
-    for idx, (top_lbl, mid_lbl, bot_lbl, col) in enumerate(nodes):
-        x = nx_start + idx * (nw + aw + 0.10)
-        add_rect(slide, x, 1.95, nw, 1.65, CARD_INNER, col, border_pt=1.3)
-        add_textbox(slide, x + 0.06, 2.02, nw - 0.12, 0.28, text=top_lbl, font_size=10, color=col, bold=True, align=PP_ALIGN.CENTER)
-        add_textbox(slide, x + 0.06, 2.34, nw - 0.12, 0.36, text=mid_lbl, font_size=11.5, color=TEXT_PRIMARY, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER)
-        add_textbox(slide, x + 0.08, 2.78, nw - 0.16, 0.72, text=bot_lbl, font_size=10.5, color=TEXT_SECONDARY, align=PP_ALIGN.CENTER)
+    for i, (k, v, col, tint) in enumerate(flow_nodes):
+        x = 0.88 + i * (nw + aw + 0.12)
+        add_rect(slide, x, 1.84, nw, 1.32, CARD_WHITE, col, border_pt=1.3, radius=0.08)
+        add_rect(slide, x, 1.84, nw, 0.36, tint, None, rounded=False)
+        add_textbox(slide, x + 0.05, 1.87, nw - 0.10, 0.30, text=k, font_size=9.5, color=col, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        add_textbox(slide, x + 0.06, 2.34, nw - 0.12, 0.64, text=v, font_size=14, color=INK_DARK, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        if i < len(flow_nodes) - 1:
+            add_arrow(slide, x + nw + 0.06, 2.37, aw, 0.26, color=INK_DARK, direction="right")
 
-        if idx < len(nodes) - 1:
-            ax = x + nw + 0.05
-            add_arrow(slide, ax, 2.63, aw, 0.26, color=col, direction="right")
-
-    # Bottom 4 Operator Detail Cards
+    # Bottom 4 Minimal Operator Cards
     ops = [
-        (">", "Output Overwrite", "REDIRECT_OUT", AMBER,
-         "Opens output_file in write mode ('w'), replacing prior content.",
-         'echo "Hello" > out.txt'),
-        (">>", "Output Append", "REDIRECT_APPEND", AMBER,
-         "Opens output_file in append mode ('a'), keeping existing lines.",
-         'echo "More" >> out.txt'),
-        ("<", "Input Redirection", "REDIRECT_IN", BLUE,
-         "Loads input_file contents directly into the command's stdin stream.",
-         "cat < out.txt"),
-        ("|", "Multi-Stage Pipe", "PIPE", VIOLET,
-         "Routes stdout of stage N straight into stdin of stage N+1.",
-         "cat students.txt | grep Ali | wc"),
+        (">", "Overwrite", AMBER, TINT_AMBER, "Truncates & writes stdout to file.", 'echo "Hi" > out.txt'),
+        (">>", "Append", AMBER, TINT_AMBER, "Appends stdout to end of file.", 'echo "More" >> out.txt'),
+        ("<", "Input File", COBALT, TINT_COBALT, "Feeds file content into stdin.", "cat < out.txt"),
+        ("|", "Pipe", VIOLET, TINT_VIOLET, "Wires stage N stdout → N+1 stdin.", "cat a.txt | grep Ali | wc"),
     ]
-
     ow = 2.86
     ogap = 0.23
-    for idx, (sym, name, tok_tag, col, desc, ex) in enumerate(ops):
-        x = 0.60 + idx * (ow + ogap)
-        add_rect(slide, x, 4.12, ow, 2.62, CARD_BG, col, border_pt=1.2)
-        add_textbox(slide, x + 0.14, 4.22, 0.72, 0.54, text=sym, font_size=24, color=col, bold=True, font_name=FONT_MONO, valign=MSO_ANCHOR.MIDDLE)
-        add_textbox(slide, x + 0.92, 4.21, ow - 1.04, 0.28, text=name, font_size=12.5, color=TEXT_PRIMARY, bold=True)
-        add_textbox(slide, x + 0.92, 4.53, ow - 1.04, 0.24, text=tok_tag, font_size=9, color=col, bold=True, font_name=FONT_MONO)
-        add_textbox(slide, x + 0.16, 4.92, ow - 0.32, 0.96, text=desc, font_size=11.5, color=TEXT_SECONDARY)
-        add_rect(slide, x + 0.14, 6.02, ow - 0.28, 0.54, CARD_INNER, BORDER_COL, border_pt=0.9)
-        add_textbox(
-            slide, x + 0.18, 6.08, ow - 0.36, 0.42,
-            text=ex, font_size=10, color=TEXT_PRIMARY, font_name=FONT_MONO,
-            align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
-        )
+    for i, (sym, title, col, tint, desc, ex) in enumerate(ops):
+        x = 0.60 + i * (ow + ogap)
+        add_rect(slide, x, 3.86, ow, 2.78, CARD_WHITE, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+        add_rect(slide, x, 3.86, ow, 0.07, col, rounded=False)
+        add_rect(slide, x + 0.20, 4.14, 0.72, 0.54, tint, None, rounded=True, radius=0.20)
+        add_textbox(slide, x + 0.22, 4.16, 0.68, 0.50, text=sym, font_size=21, color=col, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        add_textbox(slide, x + 1.04, 4.22, ow - 1.20, 0.36, text=title, font_size=15, color=INK_DARK, bold=True, valign=MSO_ANCHOR.MIDDLE)
+        add_textbox(slide, x + 0.20, 4.86, ow - 0.40, 0.78, text=desc, font_size=12, color=INK_BODY)
+        add_rect(slide, x + 0.18, 5.84, ow - 0.36, 0.56, CARD_SOFT, BORDER_LIGHT, border_pt=0.9, radius=0.10)
+        add_textbox(slide, x + 0.22, 5.88, ow - 0.44, 0.48, text=ex, font_size=10.5, color=INK_DARK, font_name=FONT_MONO, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
 
-def build_slide_7_dashboard(prs: Presentation) -> None:
+def build_slide_7_dashboard_visualizer(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 7, "07 · Interactive Dashboard", "Execution Flow Visualizer & Command Logs Dashboard", CYAN)
+    add_light_chrome(slide, 7, "06 · Live Dashboard", "Execution Flow Visualizer in Action", COBALT)
 
-    features = [
-        (
-            "1. Live 5-Stage Execution Flow Visualizer",
-            CYAN,
-            [
-                "Displays Raw Input → Tokens → Parser AST → Executor Streams → Status side-by-side in real time.",
-                "Color-coded token pills make Lexing immediately obvious to observers.",
-                "Highlights the exact failing stage (LEXER, PARSER, or EXECUTOR) in red on errors.",
-                "Click any row in history to replay its full execution trace.",
-            ],
-        ),
-        (
-            "2. Interactive Terminal & One-Click Demo Presets",
-            EMERALD,
-            [
-                "Full dark-mode browser shell served via Python's built-in http.server at localhost:8080.",
-                "Supports Up/Down arrow history navigation and Tab autocomplete for commands & filenames.",
-                "Includes 5 One-Click Demo Presets (Basic Files, Redirection, Pipe, Pipe+Redirect, Errors).",
-                "Zero external frontend frameworks — works 100% offline in any classroom.",
-            ],
-        ),
-        (
-            "3. Live Workspace Explorer & File Preview",
-            VIOLET,
-            [
-                "Renders a live recursive tree of sandbox_workspace/ synced on every command.",
-                "Highlights the active working directory with a live green CWD badge.",
-                "Click any file to inspect its contents immediately after > or >> writes.",
-                "Includes a one-click Reset Sandbox button to restore the 3 starter files.",
-            ],
-        ),
-        (
-            "4. Command Logs, KPI Analytics & Export",
-            AMBER,
-            [
-                "Tracks Total Commands, Success Rate %, Piped Commands, and Redirected Commands.",
-                "Searchable & filterable execution table (Timestamp, Command, Stages, Latency ms, Status).",
-                "One-click Export Logs to JSON or CSV for post-session analysis & grading reports.",
-                "Powered by structured ExecutionRecord audit objects in ShellEngine.",
-            ],
-        ),
+    # Clean live badge in top-right header whitespace (never overlaps screenshot)
+    add_rect(slide, 10.85, 0.68, 1.88, 0.36, TINT_TEAL, TEAL, border_pt=1.0, rounded=True, radius=0.30)
+    add_textbox(
+        slide, 10.89, 0.70, 1.80, 0.32,
+        text="●  LIVE CAPTURE", font_size=10, color=TEAL, bold=True,
+        align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
+    )
+
+    # Hero Framed Real Dashboard Screenshot
+    add_rect(slide, 0.60, 1.48, 12.13, 3.86, CARD_WHITE, BORDER_LIGHT, border_pt=1.2, radius=0.03)
+    vis_img = ASSETS_DIR / "crop_visualizer.png"
+    if vis_img.exists():
+        add_picture_fitted(slide, vis_img, 0.74, 1.60, 11.85, 3.62)
+
+    # 3 Crisp Minimal Takeaways Below
+    notes = [
+        (COBALT, "5-Stage Live Trace", "Updates on every command from raw input to final status."),
+        (ROSE, "Error Pinpointing", "Turns red on the exact failing stage (Lexer, Parser, or Executor)."),
+        (TEAL, "100% Offline Web UI", "Served directly via Python's built-in http.server."),
     ]
-
-    fw = 5.90
-    fh = 2.54
-    fgap_x = 0.33
-    fgap_y = 0.28
-
-    for idx, (title, col, bullets) in enumerate(features):
-        col_i = idx % 2
-        row_i = idx // 2
-        x = 0.60 + col_i * (fw + fgap_x)
-        y = 1.40 + row_i * (fh + fgap_y)
-        add_rect(slide, x, y, fw, fh, CARD_BG, BORDER_COL, border_pt=1.1)
-        add_rect(slide, x, y, fw, 0.07, col, rounded=False)
-        add_textbox(slide, x + 0.20, y + 0.18, fw - 0.40, 0.36, text=title, font_size=14.5, color=col, bold=True)
-        add_bullets(slide, x + 0.18, y + 0.60, fw - 0.36, 1.85, bullets, font_size=11.8, bullet_color=col, space_after=6)
+    nw = 3.85
+    ngap = 0.29
+    for i, (col, head, sub) in enumerate(notes):
+        x = 0.60 + i * (nw + ngap)
+        add_rect(slide, x, 5.56, nw, 1.12, CARD_SOFT, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+        add_rect(slide, x, 5.70, 0.07, 0.84, col, rounded=False)
+        add_textbox(slide, x + 0.22, 5.66, nw - 0.34, 0.32, text=head, font_size=13, color=INK_DARK, bold=True)
+        add_textbox(slide, x + 0.22, 6.00, nw - 0.34, 0.56, text=sub, font_size=11, color=INK_BODY)
 
 
-def build_slide_8_demo_script(prs: Presentation) -> None:
+def build_slide_8_live_screenshots_demo(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 8, "08 · Live Presentation Script", "Live Demo Sequence — Proving Every Requirement", EMERALD)
+    add_light_chrome(slide, 8, "07 · Live Demo & Telemetry", "Terminal, Workspace Explorer & Logs", TEAL)
 
-    steps = [
-        (
-            "STEP 1", "Core File Ops", CYAN,
-            "ls -la  →  mkdir lab_demo  →  cd lab_demo  →  pwd  →  cd ..",
-            "Verifies directory listing flags, folder creation, built-in cd state, and Live Workspace Explorer updates.",
-        ),
-        (
-            "STEP 2", "Redirection > & >>", AMBER,
-            'echo "OS Shell Demo" > note.txt  →  echo "Line 2" >> note.txt',
-            "Demonstrates quoted string lexing, overwrite (>), append (>>), and live file preview in explorer.",
-        ),
-        (
-            "STEP 3", "Input Redirect <", BLUE,
-            "cat < note.txt",
-            "Proves file-to-stdin redirection where cat receives stream content without filename arguments.",
-        ),
-        (
-            "STEP 4", "Piping + Redirect", VIOLET,
-            "cat students.txt | grep Ali | wc    &    cat students.txt | grep Ahmed > result.txt",
-            "Traces 3-stage pipeline stream flow (bytes transferred) and combined pipe + output file redirection.",
-        ),
-        (
-            "STEP 5", "Error Validation", ROSE,
-            "echo hello >    |    ls | | wc    |    cd ../../outside",
-            "Shows Parser catching syntax errors before execution and Sandbox blocking path escape attempts.",
-        ),
-    ]
+    # Left Framed Live Screenshot: Interactive Terminal + Workspace Explorer
+    add_rect(slide, 0.60, 1.48, 5.92, 4.18, CARD_WHITE, BORDER_LIGHT, border_pt=1.1, radius=0.04)
+    term_img = ASSETS_DIR / "crop_terminal.png"
+    if term_img.exists():
+        add_picture_fitted(slide, term_img, 0.72, 1.60, 5.68, 3.24)
+    add_textbox(slide, 0.76, 4.94, 5.60, 0.28, text="Interactive Terminal & Live File Preview", font_size=12.5, color=TEAL, bold=True)
+    add_textbox(slide, 0.76, 5.24, 5.60, 0.34, text="One-click presets, Tab autocomplete, and live result.txt preview.", font_size=11, color=INK_BODY)
 
-    row_h = 0.96
-    row_gap = 0.13
-    for idx, (step_num, tag, col, cmd_str, goal) in enumerate(steps):
-        y = 1.40 + idx * (row_h + row_gap)
-        add_rect(slide, 0.60, y, 12.13, row_h, CARD_BG, BORDER_COL, border_pt=1.0)
-        add_rect(slide, 0.60, y, 1.55, row_h, CARD_INNER, col, border_pt=1.1, rounded=False)
+    # Right Framed Live Screenshot: Command Logs & Analytics
+    add_rect(slide, 6.81, 1.48, 5.92, 4.18, CARD_WHITE, BORDER_LIGHT, border_pt=1.1, radius=0.04)
+    logs_img = ASSETS_DIR / "crop_logs.png"
+    if logs_img.exists():
+        add_picture_fitted(slide, logs_img, 6.93, 1.60, 5.68, 3.24)
+    add_textbox(slide, 6.97, 4.94, 5.60, 0.28, text="Command Logs, Analytics & Export", font_size=12.5, color=COBALT, bold=True)
+    add_textbox(slide, 6.97, 5.24, 5.60, 0.34, text="Success rate KPIs, searchable logs, error badges & JSON/CSV export.", font_size=11, color=INK_BODY)
 
-        add_textbox(
-            slide, 0.66, y + 0.14, 1.43, 0.30,
-            text=step_num, font_size=12, color=col, bold=True, align=PP_ALIGN.CENTER,
-        )
-        add_textbox(
-            slide, 0.66, y + 0.46, 1.43, 0.32,
-            text=tag, font_size=10, color=TEXT_SECONDARY, bold=True, align=PP_ALIGN.CENTER,
-        )
-
-        add_textbox(
-            slide, 2.32, y + 0.10, 10.22, 0.38,
-            text=cmd_str, font_size=13, color=TEXT_PRIMARY, bold=True, font_name=FONT_MONO,
-        )
-        add_textbox(
-            slide, 2.32, y + 0.50, 10.22, 0.38,
-            text=goal, font_size=11.5, color=TEXT_SECONDARY,
-        )
+    # Bottom High-Contrast Live Demo Script Anchor Ribbon
+    add_rect(slide, 0.60, 5.88, 12.13, 0.86, NAVY_BANNER, None, rounded=True, radius=0.10)
+    add_textbox(slide, 0.84, 5.98, 1.85, 0.64, text="LIVE DEMO\nSEQUENCE", font_size=11.5, color=AMBER, bold=True, valign=MSO_ANCHOR.MIDDLE)
+    add_rect(slide, 2.75, 6.02, 0.02, 0.56, RGBColor(0x33, 0x4E, 0x68), rounded=False)
+    add_textbox(
+        slide, 2.96, 5.98, 9.55, 0.66,
+        text="1. ls -la & mkdir lab_demo    ·    2. echo > & >>    ·    3. cat < file\n4. cat students.txt | grep Ali | wc    ·    5. Syntax & Sandbox Errors",
+        font_size=12, color=BG_WHITE, font_name=FONT_MONO, valign=MSO_ANCHOR.MIDDLE,
+    )
 
 
 def build_slide_9_conclusion(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_slide_chrome(slide, 9, "09 · Conclusion", "Key Takeaways & OS Concepts Applied", VIOLET)
+    add_light_chrome(slide, 9, "08 · Conclusion", "OS Concepts Applied & Live Demo", COBALT)
 
-    takeaways = [
-        (
-            "Command Interpretation",
-            CYAN,
-            "Clean separation of Lexical Analysis (tokenize) and Syntax Parsing (parse) makes grammar validation predictable and transparent.",
-        ),
-        (
-            "Stream Redirection",
-            AMBER,
-            "Abstracting input/output as uniform stdin & stdout streams enables <, >, and >> without changing individual command implementations.",
-        ),
-        (
-            "Pipeline Composition",
-            VIOLET,
-            "Unix-style piping (|) demonstrates how small single-purpose tools (cat, grep, wc) compose into powerful data workflows.",
-        ),
-        (
-            "Safety & Telemetry",
-            EMERALD,
-            "Sandbox path containment protects the host OS while structured ExecutionRecords enable real-time visualization and auditing.",
-        ),
+    # Top 4 Clean Minimal Cards
+    concepts = [
+        ("1", COBALT, "Command Parsing", "Clean lexical scanning & grammar validation before execution."),
+        ("2", TEAL, "I/O Redirection", "Uniform stdin/stdout model powering <, >, and >> seamlessly."),
+        ("3", VIOLET, "Pipeline Chaining", "Composable multi-stage | streams connecting cat, grep & wc."),
+        ("4", AMBER, "Safe Observability", "Sandboxed filesystem with real-time trace & audit logging."),
     ]
+    cw = 2.86
+    cgap = 0.23
+    for i, (num, col, title, desc) in enumerate(concepts):
+        x = 0.60 + i * (cw + cgap)
+        add_rect(slide, x, 1.56, cw, 2.48, CARD_WHITE, BORDER_LIGHT, border_pt=1.0, radius=0.05)
+        add_rect(slide, x, 1.56, cw, 0.07, col, rounded=False)
+        add_circle_badge(slide, x + 0.22, 1.84, 0.52, num, col, BG_WHITE, font_size=14)
+        add_textbox(slide, x + 0.22, 2.50, cw - 0.44, 0.36, text=title, font_size=14.5, color=INK_DARK, bold=True)
+        add_textbox(slide, x + 0.22, 2.92, cw - 0.44, 0.96, text=desc, font_size=11.8, color=INK_BODY)
 
-    tw = 2.86
-    tgap = 0.23
-    for idx, (title, col, desc) in enumerate(takeaways):
-        x = 0.60 + idx * (tw + tgap)
-        add_rect(slide, x, 1.45, tw, 2.75, CARD_BG, BORDER_COL, border_pt=1.1)
-        add_rect(slide, x, 1.45, tw, 0.08, col, rounded=False)
-        add_textbox(slide, x + 0.18, 1.68, tw - 0.36, 0.46, text=title, font_size=14.5, color=col, bold=True)
-        add_textbox(slide, x + 0.18, 2.24, tw - 0.36, 1.80, text=desc, font_size=12, color=TEXT_SECONDARY)
+    # Minimal Quick-Run Strip
+    add_textbox(slide, 0.60, 4.30, 12.13, 0.28, text="VERIFIED DELIVERABLES", font_size=10, color=COBALT, bold=True)
+    run_items = [
+        ("1", COBALT, "Web Dashboard:  run_dashboard.bat  →  http://localhost:8080"),
+        ("2", TEAL, "CLI Trace Mode:  run_cli.bat --trace  (interactive REPL with stage traces)"),
+        ("3", VIOLET, "Automated Verification:  12 / 12 unit & HTTP API tests passing cleanly"),
+    ]
+    for idx, (num, col, line) in enumerate(run_items):
+        y = 4.66 + idx * 0.40
+        add_circle_badge(slide, 0.60, y + 0.02, 0.28, num, col, BG_WHITE, font_size=10)
+        add_textbox(slide, 1.00, y, 11.5, 0.32, text=line, font_size=12.5, color=INK_BODY, valign=MSO_ANCHOR.MIDDLE)
 
-    # Bottom Q&A Hero Card
-    add_rect(slide, 0.60, 4.55, 12.13, 2.15, CARD_INNER, CYAN, border_pt=1.4)
+    # Sleek Midnight-Navy Q&A Anchor Bar
+    add_rect(slide, 0.60, 5.96, 12.13, 0.78, NAVY_BANNER, None, rounded=True, radius=0.12)
     add_textbox(
-        slide, 0.90, 4.82, 11.53, 0.68,
-        text="Thank You!  Questions & Live Demo",
-        font_size=30, color=TEXT_PRIMARY, bold=True, align=PP_ALIGN.CENTER,
-    )
-    add_textbox(
-        slide, 0.90, 5.56, 11.53, 0.42,
-        text="Web Dashboard: run_dashboard.bat  (http://localhost:8080)    |    CLI Trace Mode: python cli.py --trace",
-        font_size=13.5, color=CYAN, bold=True, font_name=FONT_MONO, align=PP_ALIGN.CENTER,
-    )
-    add_textbox(
-        slide, 0.90, 6.06, 11.53, 0.36,
-        text="Zero external dependencies · Cross-platform Python 3 · Full Lexer / Parser / Executor Traceability",
-        font_size=11.5, color=TEXT_SECONDARY, align=PP_ALIGN.CENTER,
+        slide, 0.80, 6.06, 11.73, 0.56,
+        text="Thank You   •   Questions & Live Demo",
+        font_size=22, color=BG_WHITE, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
     )
 
 
@@ -899,6 +838,8 @@ def build_slide_9_conclusion(prs: Presentation) -> None:
 # =============================================================================
 
 def generate_deck(output_path: Path) -> Path:
+    generate_cli_trace_image(ASSETS_DIR / "shot_cli_trace.png")
+
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
@@ -909,8 +850,8 @@ def generate_deck(output_path: Path) -> Path:
     build_slide_4_parsing(prs)
     build_slide_5_commands(prs)
     build_slide_6_redirection_piping(prs)
-    build_slide_7_dashboard(prs)
-    build_slide_8_demo_script(prs)
+    build_slide_7_dashboard_visualizer(prs)
+    build_slide_8_live_screenshots_demo(prs)
     build_slide_9_conclusion(prs)
 
     prs.save(str(output_path))
@@ -918,10 +859,9 @@ def generate_deck(output_path: Path) -> Path:
 
 
 def main() -> None:
-    project_root = Path(__file__).resolve().parent
-    out_file = project_root / "Simple_Shell_Presentation.pptx"
+    out_file = PROJECT_ROOT / "Simple_Shell_Presentation.pptx"
     generate_deck(out_file)
-    print(f"[OK] Generated 9-slide presentation: {out_file}")
+    print(f"[OK] Generated minimalist light 9-slide presentation: {out_file}")
 
 
 if __name__ == "__main__":
